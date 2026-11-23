@@ -1,0 +1,37 @@
+services:
+  stillframe:
+    build: .
+    environment:
+      STILLFRAME_RAM: /run/stillframe-motion
+    ports:
+      - "127.0.0.1:7080:7080"
+    volumes:
+      - platform-data:/data
+      - motion-ram:/run/stillframe-motion
+    read_only: true
+    restart: unless-stopped
+    healthcheck:
+      test: ["CMD","python","-c","import urllib.request; urllib.request.urlopen('http://127.0.0.1:7080/api/session',timeout=2).close()"]
+      interval: 5s
+      timeout: 3s
+      retries: 10
+  media:
+    image: bluenviron/mediamtx:1.21.4
+    entrypoint: ["/mediamtx","/data/mediamtx.yml"]
+    network_mode: "service:stillframe"
+    volumes:
+      - platform-data:/data
+      - motion-ram:/run/stillframe-motion
+    depends_on:
+      stillframe:
+        condition: service_healthy
+    read_only: true
+    restart: unless-stopped
+volumes:
+  platform-data:
+  motion-ram:
+    driver: local
+    driver_opts:
+      type: tmpfs
+      device: tmpfs
+      o: "${STILLFRAME_TMPFS_OPTIONS:-size=512m,mode=0700,noswap}"

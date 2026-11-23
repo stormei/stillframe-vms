@@ -1,0 +1,8 @@
+<!doctype html><html lang="en"><meta charset="utf-8"><title>Stillframe · Recording review</title><link rel="stylesheet" href="/review.css"><body><div id="reviewRoot"></div><script type="module">
+import {mountReview} from '/review.js';
+const q=new URLSearchParams(location.search);
+const src=q.get('source');
+const recording=src && /^\/api\/cameras\/[0-9a-f]{16}\/clip\?/.test(src);
+document.getElementById('reviewRoot').innerHTML=await (await fetch('/review.html')).text();
+mountReview('/workbench.webm',recording?{name:q.get('name')||'Recorded footage',url:src,demo:false}:undefined);
+</script></body></html>

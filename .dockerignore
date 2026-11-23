@@ -1,0 +1,9 @@
+web/node_modules
+web/build
+web/.svelte-kit
+Stillframe.html
+**/__pycache__
+**/*.sqlite*
+**/mediamtx.yml
+**/recordings/
+hikvision-test-result.json
