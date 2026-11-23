@@ -1,7 +1,12 @@
 <!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Stillframe · Cameras</title><link rel="stylesheet" href="/platform.css">
-<body><header><strong>Stillframe</strong><nav aria-label="Workspace"><button id="viewer" hidden>Viewer</button><button id="admin" hidden>Administration</button></nav><span id="identity"></span><button id="logout" hidden>Sign out</button></header>
+<body><header><strong>Stillframe</strong><nav aria-label="Workspace"><button id="viewer" hidden>Viewer</button><button id="admin" hidden>Administration</button></nav><button id="identity" title="Change your password" hidden></button><button id="logout" hidden>Sign out</button></header>
 <main><p id="message" role="status" hidden></p>
 <section id="gate" hidden><form id="sign"><h1 id="authTitle">Sign in</h1><label>Username<input name="name" autocomplete="username" required maxlength="60"></label><label>Password<input name="password" type="password" autocomplete="current-password" required></label><button class="primary" id="submitLogin">Sign in</button></form><a href="/review" target="_blank" rel="noopener">Try the recording demo</a></section>
+<dialog id="passwordDialog" aria-labelledby="passwordTitle"><form id="ownPassword">
+<h2 id="passwordTitle">Change password</h2><label>Current password<input name="current" type="password" required autocomplete="current-password"></label>
+<label>New password<input name="password" type="password" required minlength="10" maxlength="256" autocomplete="new-password"></label>
+<p>Changing your password signs you out on all devices.</p><p id="passwordStatus" role="status"></p>
+<div class="toolbar"><button class="primary">Change password</button><button id="closePassword" type="button">Cancel</button></div></form></dialog>
 <section id="watch" hidden>
 <p class="panel" id="empty" hidden>No cameras assigned.</p>
 <div id="cameraPane">
@@ -16,7 +21,7 @@
 <div class="toolbar timeLabels"><span id="leftTime"></span><strong id="playTime"></strong><span id="rightTime"></span></div>
 <div class="legend"><span>Recorded</span><span>No footage</span><span class="monitoredKey">Monitored</span><span class="eventKey">Motion event</span><span class="outageKey">Outage or unknown source</span></div><div id="eventHistory"><p id="eventSummary"></p><div id="eventList" class="toolbar"></div></div><p id="archiveStatus" role="status"></p>
 <details><summary>Export or review a clip</summary><div class="toolbar"><label>Clip start<input id="clipStart" type="datetime-local" step="1"></label><button id="markStart">Mark start</button><label>Clip end<input id="clipEnd" type="datetime-local" step="1"></label><button id="markEnd">Mark end</button><button id="exportClip">Export MP4</button><button id="reviewClip">Review clip</button></div></details></section></section></div></section>
-<section id="management" hidden><div class="pageHead"><h1>Cameras</h1><button class="primary" id="add">＋ Add camera</button></div>
+<section id="management" hidden><nav class="toolbar" aria-label="Administration sections"><button id="cameraTab" aria-pressed="true">Cameras</button><button id="usersTab" aria-pressed="false">Users</button></nav><div id="cameraAdmin"><div class="pageHead"><h1>Cameras</h1><button class="primary" id="add">＋ Add camera</button></div>
 <div class="adminGrid"><aside class="panel cameraList" aria-label="Configured cameras"><div id="inventory"></div></aside><div>
 <form class="panel" id="edit" hidden><h2 id="formTitle">Camera settings</h2><div id="adminStatus" class="statusLine"></div><div id="cameraLinks" class="toolbar"><button id="viewSelected" type="button">View live</button><button id="recordSelected" type="button">Recordings</button></div><label>Camera name<input name="name" required maxlength="80"></label><details id="connection"><summary>Connection settings</summary><div class="pair"><label>LAN address<input name="host" required placeholder="192.168.1.64"></label><label>RTSP port<input type="number" name="port" min="1" max="65535" required value="554"></label></div><label>Custom RTSP path (optional)<input name="stream_path" placeholder="/live/video1"></label><label>Hikvision stream channel<input name="channel" required value="101"></label><div class="pair"><label>Camera username<input name="username" required autocomplete="off"></label><label>Camera password<input name="password" type="password" autocomplete="new-password"></label></div></details><fieldset class="modes"><legend>Recording mode</legend><label><input type="radio" name="policy" value="off" checked><span>Off</span></label><label><input type="radio" name="policy" value="continuous"><span>Continuous</span></label><label id="motionChoice"><input type="radio" name="policy" value="motion"><span>Motion</span></label></fieldset>
 <p id="upgradeNotice" hidden>Restart the Stillframe application to load motion recording controls.</p><label class="check" id="previewSetting"><input type="checkbox" name="eventPreview">Preview motion events</label>
@@ -31,4 +36,12 @@
 <div class="pair"><label>First IP address<input name="start" required placeholder="192.168.1.1"></label><label>Last IP address<input name="end" required placeholder="192.168.1.254"></label></div>
 <div class="pair"><label>Camera username<input name="username" required maxlength="80" value="admin" autocomplete="off"></label><label>Camera password<input type="password" name="password" maxlength="256" required autocomplete="off"></label></div>
 <button id="search">Search network</button></form><p id="searchStatus" role="status"></p><div id="discovered"></div><button class="primary" id="import" hidden>Import selected cameras</button></details>
-<details class="panel"><summary>Create viewer account</summary><form id="newViewer"><div class="pair"><label>Username<input name="name" required autocomplete="off"></label><label>Password<input name="password" type="password" required minlength="10" autocomplete="new-password"></label></div><fieldset><legend>Camera access</legend><div id="grants"></div></fieldset><button>Create viewer</button></form></details></section></main><script type="module" src="/platform.js"></script></body></html>
+</div><section id="userAdmin" hidden><div class="pageHead"><h1>Local users</h1><button id="addUser">Add viewer</button></div>
+<div class="adminGrid"><aside class="panel cameraList" aria-label="Local accounts"><div id="accounts"></div></aside>
+<form class="panel" id="accountForm" hidden><h2 id="accountTitle"></h2>
+<label>Username<input name="name" required maxlength="60" autocomplete="off"></label>
+<label id="accountPasswordLabel"><span id="accountPasswordText">Password</span><input name="password" type="password" minlength="10" maxlength="256" autocomplete="new-password"></label>
+<label class="check" id="enabledLabel"><input name="enabled" type="checkbox">Account enabled</label>
+<fieldset><legend>Camera access</legend><div id="grants"></div></fieldset>
+<p id="accountHelp"></p><button id="saveUser" class="primary">Save viewer</button></form></div>
+<p id="accountStatus" role="status"></p><button id="reloadUsers" hidden>Reload accounts</button></section></section></main><script type="module" src="/platform.js"></script></body></html>

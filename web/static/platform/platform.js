@@ -4,6 +4,7 @@ let user, setup, cameras=[], selected='', editing='', generation=0, imageURL;
 async function api(path,data){
  const response=await fetch('/api/'+path,data===undefined?{cache:'no-store'}:{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(data)});
  const body=await response.json();
+ if(response.status===401 && user) location.reload();
  if(!response.ok)throw Error(body.error||'Request failed.');
  return body;
 }
@@ -14,7 +15,7 @@ function action(label,callback){const b=node('button',label);b.type='button';b.o
 function option(value,text){const o=node('option',text);o.value=value;return o;}
 async function session(){
  const state=await api('session');supportsMotion=state.motionRecording===true;user=state.user;setup=state.setup;
- $('gate').hidden=!!user;$('identity').textContent=user?.name||'';$('logout').hidden=!user;
+ $('identity').hidden=!user;$('gate').hidden=!!user;$('identity').textContent=user?.name||'';$('logout').hidden=!user;
  $('viewer').hidden=!user;$('admin').hidden=user?.role!=='owner';
  $('authTitle').textContent=setup?'Create the platform owner':'Sign in';$('submitLogin').textContent=setup?'Create owner account':'Sign in';
  $('sign').elements.password.minLength=setup?10:1;$('sign').elements.password.autocomplete=setup?'new-password':'current-password';
@@ -22,7 +23,7 @@ async function session(){
 }
 async function loadCameras(){
  cameras=await api('cameras');if(!cameras.some(c=>c.id===selected))selected=cameras[0]?.id||'';
- $('inventory').replaceChildren();$('grants').replaceChildren();$('cameraSelect').replaceChildren();
+ $('inventory').replaceChildren();$('cameraSelect').replaceChildren();
  $('cameraGrid').replaceChildren();$('showGrid').hidden=cameras.length<2;
  if(!cameras.length)$('inventory').append(node('p','No cameras configured.'));
  for(const c of cameras){
@@ -33,7 +34,6 @@ async function loadCameras(){
   pick.dataset.camera=c.id;
   pick.append(node('small',policyText(c)));
   $('inventory').append(pick);
-  const l=node('label','');l.className='check';const box=document.createElement('input');box.type='checkbox';box.value=c.id;l.append(box,document.createTextNode(c.name));$('grants').append(l);
  }
 }
 function modeOf(camera){return camera?.mode||(camera?.record?'continuous':'off');}
@@ -61,7 +61,7 @@ async function workspace(admin,destination='live'){
  generation++;historyKey='';motionItems=[];stopPlayback();$('management').hidden=!admin;$('watch').hidden=admin;
  for(const id of ['viewer','admin'])$(id).setAttribute('aria-current',id===(admin?'admin':'viewer')?'page':'false');
  const camera=cameras.find(c=>c.id===selected);
- if(admin){setMedia(node('span',''));edit(camera,false);return;}
+ if(admin){showUserSection(false);setMedia(node('span',''));edit(camera,false);return;}
  reviewing=destination==='recordings';
  for(const tile of $('cameraGrid').children)tile.setAttribute('aria-pressed',String(tile.dataset.camera===selected));
  $('cameraSelect').value=selected;
@@ -315,7 +315,7 @@ setInterval(async()=>{
  if(!user||document.hidden||polling)return;
  polling=true;const g=generation;
  try{
-  if(!$('management').hidden && editing)await adminStatus(cameras.find(c=>c.id===editing));
+  if(!$('management').hidden && !$('cameraAdmin').hidden && editing)await adminStatus(cameras.find(c=>c.id===editing));
   else if(!$('watch').hidden && selected && !reviewing){
    const state=await api('cameras/'+selected+'/status');
    if(g===generation&&!reviewing){$('recordState').textContent=statusText(state)||policyText(cameras.find(c=>c.id===selected));$('checked').textContent='Checked '+new Date().toLocaleTimeString();if(!$('video').querySelector('img'))$('state').textContent=state.source==='Receiving'?'Live':state.source;}
@@ -323,7 +323,94 @@ setInterval(async()=>{
  }catch{if(g===generation)$('recordState').textContent='Status unavailable';}
  finally{polling=false;}
 },4000);
-$('newViewer').onsubmit=run(async()=>{const data=Object.fromEntries(new FormData($('newViewer')));data.cameras=[...$('grants').querySelectorAll('input:checked')].map(x=>x.value);await api('viewers',data);$('newViewer').reset();notice('Viewer account created.');});
+let accounts = [], grantCameras = [], activeAccount = null;
+const accountForm = $('accountForm');
+function showUserSection(open) {
+ $('cameraAdmin').hidden = open;
+ $('userAdmin').hidden = !open;
+ $('cameraTab').setAttribute('aria-pressed', String(!open));
+ $('usersTab').setAttribute('aria-pressed', String(open));
+}
+function editAccount(account) {
+ activeAccount = account;
+ const owner = account?.role === 'owner';
+ const fields = accountForm.elements;
+ accountForm.reset();
+ accountForm.hidden = false;
+ fields.name.value = account?.name ?? '';
+ fields.name.readOnly = !!account;
+ fields.password.required = !account;
+ fields.enabled.checked = account?.enabled ?? true;
+ $('enabledLabel').hidden = !account || owner;
+ $('accountPasswordLabel').hidden = owner;
+ $('accountPasswordText').textContent = account ? 'Reset password (optional)' : 'Password';
+ $('accountTitle').textContent = account ? account.name : 'New viewer';
+ $('saveUser').hidden = owner;
+ $('accountHelp').textContent = owner ? 'Owner · All cameras and administration' :
+   'Selected cameras allow live view, recordings and export. Disabling access or resetting the password signs this viewer out.';
+ $('grants').replaceChildren();
+ for (const camera of grantCameras) {
+   const label = node('label', '');
+   label.className = 'check';
+   const box = document.createElement('input');
+   box.type = 'checkbox'; box.value = camera.id;
+   box.checked = owner || !!account?.cameras.includes(camera.id); box.disabled = owner;
+   label.append(box, document.createTextNode(camera.name)); $('grants').append(label);
+ }
+ if (!grantCameras.length) $('grants').textContent = 'No cameras configured.';
+ for (const button of $('accounts').children) button.setAttribute('aria-pressed', String(button.dataset.name === account?.name));
+ $('accountStatus').textContent = ''; $('reloadUsers').hidden = true;
+}
+async function loadAccounts(name) {
+ $('userAdmin').inert = true;
+ try {
+   accounts = await api('users');
+   grantCameras = await api('cameras');
+   $('accounts').replaceChildren();
+   for (const account of accounts) {
+     const pick = action(account.name, () => editAccount(account));
+     pick.dataset.name = account.name;
+     pick.append(node('small', account.role === 'owner' ? 'Owner' : account.enabled ? 'Viewer · Enabled' : 'Viewer · Disabled'));
+     $('accounts').append(pick);
+   }
+   editAccount(accounts.find(a => a.name === name) ?? accounts[0]);
+   return true;
+ } catch (error) {
+   $('accountStatus').textContent = error.message;
+   $('reloadUsers').hidden = false;
+   return false;
+ } finally { $('userAdmin').inert = false; }
+}
+$('cameraTab').onclick = () => showUserSection(false);
+$('usersTab').onclick = async () => { if (!$('userAdmin').hidden && $('userAdmin').inert) return; showUserSection(true); await loadAccounts(activeAccount?.name); };
+$('reloadUsers').onclick = () => loadAccounts(activeAccount?.name);
+$('addUser').onclick = () => { editAccount(null); accountForm.elements.name.focus(); };
+accountForm.onsubmit = async event => {
+ event.preventDefault();
+ const fields = accountForm.elements;
+ const data = {name: fields.name.value.trim(), cameras: [...$('grants').querySelectorAll('input:checked')].map(box => box.value)};
+ if (fields.password.value) data.password = fields.password.value;
+ if (activeAccount) Object.assign(data, {revision: activeAccount.revision, enabled: fields.enabled.checked});
+ $('userAdmin').inert = true;
+ try {
+   await api(activeAccount ? 'users/update' : 'viewers', data);
+   fields.password.value = '';
+   if (await loadAccounts(data.name)) $('accountStatus').textContent = 'Viewer saved.';
+ } catch (error) {
+   $('accountStatus').textContent = error.message;
+   $('reloadUsers').hidden = false;
+ } finally { $('userAdmin').inert = false; $('saveUser').focus(); }
+};
+$('identity').onclick = () => $('passwordDialog').showModal();
+$('closePassword').onclick = () => $('passwordDialog').close();
+$('passwordDialog').onclose = () => { $('ownPassword').reset(); $('passwordStatus').textContent = ''; $('identity').focus(); };
+$('ownPassword').onsubmit = async event => {
+ event.preventDefault();
+ try {
+   await api('password', Object.fromEntries(new FormData($('ownPassword'))));
+   location.reload();
+ } catch (error) { $('passwordStatus').textContent = error.message; }
+};
 run(session)();
 
 const discoveryForm=$('discover');

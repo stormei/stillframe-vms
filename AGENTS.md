@@ -22,6 +22,7 @@ The recorder uses Python, SQLite and MediaMTX. The running frontend is served fr
 - Review the full diff. For substantial changes, use a separate AI review when available and identify the reviewer type. Before merge or release, obtain qualified human review for changes that weaken or alter the security trust model, materially change sensitive-data handling, introduce destructive migrations or lack a proven recovery path, or affect safety-critical behavior or equipment control.
 - Update the affected documentation. Close larger feature plans with the result of each acceptance check, review findings and remaining gaps. Report only checks actually performed. Never weaken a check merely to obtain a pass.
 - Obtain authorization for destructive operations. Commit, push, merge, publication and deployment each require authorization for that action and scope.
+- Use Conventional Commits for all new commits. Write the subject as `type(optional-scope): description`, for example `feat(auth): add local user management`. Mark breaking changes with `!` before the colon or a `BREAKING CHANGE:` footer.
 
 # Stillframe frontend design
 

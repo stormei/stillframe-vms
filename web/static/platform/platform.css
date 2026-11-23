@@ -65,7 +65,8 @@ p:empty {margin:0}
   header {padding:0 10px;gap:6px}
   header strong {font-size:20px}
   header button {padding-inline:7px}
-  #identity {display:none}
+  #identity {max-width:8ch;overflow:hidden;text-overflow:ellipsis}
+  header {height:auto;min-height:64px;flex-wrap:wrap}
   #logout {margin-left:auto}
   .adminGrid,.stage {grid-template-columns:minmax(0,1fr)}
   .rail {flex-direction:row;flex-wrap:wrap}
@@ -80,3 +81,9 @@ p:empty {margin:0}
 #coverage .event {background:var(--tx-navigation-accent);z-index:2}
 #eventSummary:empty,#detectorResult:empty {display:none}
 .legend .monitoredKey::before {background:var(--tx-color-success)}.legend .eventKey::before {background:var(--tx-navigation-accent)}.legend .outageKey::before {background:var(--tx-color-danger)}.legend {flex-wrap:wrap}
+
+#management > nav {margin-bottom:var(--tx-space-4)}
+#userAdmin .adminGrid {align-items:start}
+#accountForm h2 {overflow-wrap:anywhere}
+#passwordDialog {color:var(--tx-text-default);border:1px solid var(--tx-border-default);border-radius:4px;max-width:min(420px,90vw)}
+#passwordDialog::backdrop {background:rgba(7,39,70,.45)}

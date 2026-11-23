@@ -67,6 +67,11 @@ class Store:
             CREATE TABLE IF NOT EXISTS settings(key TEXT PRIMARY KEY,value TEXT);
             """)
             db.execute("BEGIN IMMEDIATE")
+            user_columns = {r["name"] for r in db.execute("PRAGMA table_info(users)")}
+            if "enabled" not in user_columns:
+                db.execute("ALTER TABLE users ADD COLUMN enabled INTEGER NOT NULL DEFAULT 1")
+            if "revision" not in user_columns:
+                db.execute("ALTER TABLE users ADD COLUMN revision INTEGER NOT NULL DEFAULT 0")
             if "stream_path" not in {r["name"] for r in db.execute("PRAGMA table_info(cameras)")}:
                 db.execute("ALTER TABLE cameras ADD COLUMN stream_path TEXT NOT NULL DEFAULT ''")
             columns = {r["name"] for r in db.execute("PRAGMA table_info(cameras)")}
@@ -93,21 +98,90 @@ class Store:
     def users_exist(self):
         with self.db() as db: return bool(db.execute("SELECT 1 FROM users LIMIT 1").fetchone())
 
-    def create_user(self, name, password, role, cameras):
-        name = required(name, 60)
-        if not isinstance(password,str) or not 10 <= len(password) <= 256:
+    def accounts(self):
+        with self.db() as db:
+            rows = db.execute("SELECT name,role,cameras,enabled,revision FROM users ORDER BY role,name")
+            return [{**dict(r), "enabled": bool(r["enabled"]), "cameras": json.loads(r["cameras"])} for r in rows]
+
+    @staticmethod
+    def grants(db, cameras):
+        if not isinstance(cameras, list) or any(not isinstance(c, str) for c in cameras):
+            raise ValueError("Select cameras from the inventory.")
+        if set(cameras) - {row[0] for row in db.execute("SELECT id FROM cameras")}:
+            raise ValueError("Unknown camera.")
+        return json.dumps(sorted(set(cameras)))
+
+    @staticmethod
+    def credentials(password):
+        if not isinstance(password, str) or not 10 <= len(password) <= 256:
             raise ValueError("Choose a password of 10–256 characters.")
         salt = secrets.token_bytes(16)
-        with self.lock, self.db() as db:
-            if role == "owner" and self.users_exist(): raise ValueError("Setup already completed.")
-            if role == "viewer" and not set(cameras) <= {c["id"] for c in self.cameras()}: raise ValueError("Unknown camera.")
-            try: db.execute("INSERT INTO users VALUES (?,?,?,?,?)",(name,salt,password_hash(password,salt),role,json.dumps(cameras)))
-            except sqlite3.IntegrityError: raise ValueError("That username is already in use.")
+        return salt, password_hash(password, salt)
+
+    def create_user(self, name, password, role, cameras):
+        name = required(name, 60)
+        if role == "owner" and self.users_exist():
+            raise ValueError("Setup already completed.")
+        salt, digest = self.credentials(password)
+        with self.db() as db:
+            db.execute("BEGIN IMMEDIATE")
+            if role == "owner" and db.execute("SELECT 1 FROM users LIMIT 1").fetchone():
+                raise ValueError("Setup already completed.")
+            grants = self.grants(db, cameras)
+            try:
+                db.execute("INSERT INTO users(name,salt,digest,role,cameras) VALUES (?,?,?,?,?)",
+                           (name, salt, digest, role, grants))
+            except sqlite3.IntegrityError:
+                raise ValueError("That username is already in use.")
+
+    def update_viewer(self, data):
+        name = required(data.get("name"), 60)
+        enabled, revision = data.get("enabled"), data.get("revision")
+        if type(enabled) is not bool or type(revision) is not int:
+            raise ValueError("Invalid account status or revision.")
+        credentials = self.credentials(data["password"]) if "password" in data else None
+        with self.db() as db:
+            db.execute("BEGIN IMMEDIATE")
+            grants = self.grants(db, data.get("cameras"))
+            updated = db.execute("UPDATE users SET enabled=?,cameras=?,revision=revision+1 "
+                                 "WHERE name=? AND role='viewer' AND revision=?",
+                                 (enabled, grants, name, revision))
+            if updated.rowcount != 1:
+                return False
+            if credentials:
+                db.execute("UPDATE users SET salt=?,digest=? WHERE name=?", (*credentials, name))
+            if credentials or not enabled:
+                db.execute("DELETE FROM sessions WHERE name=?", (name,))
+            return True
+
+    def change_password(self, name, current, replacement):
+        with self.db() as db:
+            row = db.execute("SELECT * FROM users WHERE name=? AND enabled=1", (name,)).fetchone()
+            if not row or not self.matches(current, row):
+                return False
+            credentials = self.credentials(replacement)
+            changed = db.execute("UPDATE users SET salt=?,digest=?,revision=revision+1 "
+                                 "WHERE name=? AND enabled=1 AND revision=?",
+                                 (*credentials, name, row["revision"]))
+            if changed.rowcount != 1:
+                return False
+            db.execute("DELETE FROM sessions WHERE name=?", (name,))
+            return True
+
+    @staticmethod
+    def matches(password, row):
+        return isinstance(password, str) and len(password) <= 256 and hmac.compare_digest(
+            password_hash(password, row["salt"] if row else bytes(16)), row["digest"] if row else "")
 
     def login(self, name, password):
         with self.db() as db:
-            row = db.execute("SELECT * FROM users WHERE name=?",(name,)).fetchone()
-            if len(password)>256 or not hmac.compare_digest(password_hash(password,row["salt"] if row else bytes(16)),row["digest"] if row else ""): return None
+            row = db.execute("SELECT * FROM users WHERE name=?", (name,)).fetchone()
+            if not self.matches(password, row) or not row["enabled"]:
+                return None
+            db.execute("BEGIN IMMEDIATE")
+            current = db.execute("SELECT digest,enabled,revision FROM users WHERE name=?", (name,)).fetchone()
+            if not current or not current["enabled"] or current["digest"] != row["digest"] or current["revision"] != row["revision"]:
+                return None
             token=secrets.token_urlsafe(32)
             db.execute("DELETE FROM sessions WHERE expires<=?",(time.time(),))
             db.execute("INSERT INTO sessions VALUES (?,?,?)",(hashlib.sha256(token.encode()).hexdigest(),name,time.time()+43200))
@@ -115,7 +189,7 @@ class Store:
 
     def session(self, token):
         with self.db() as db:
-            row=db.execute("SELECT u.name,u.role,u.cameras FROM users u JOIN sessions s ON s.name=u.name WHERE token=? AND expires>?",(hashlib.sha256(token.encode()).hexdigest(),time.time())).fetchone()
+            row=db.execute("SELECT u.name,u.role,u.cameras FROM users u JOIN sessions s ON s.name=u.name WHERE u.enabled=1 AND token=? AND expires>?",(hashlib.sha256(token.encode()).hexdigest(),time.time())).fetchone()
             return dict(row) if row else None
 
     def cameras(self):

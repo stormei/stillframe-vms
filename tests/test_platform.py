@@ -119,3 +119,55 @@ class PlatformTests(TestCase):
         self.assertEqual({c["id"]: c["host"] for c in inventory}, {self.ident: self.form["host"], second: other["host"]})
         config = json.loads((Path(self.directory.name)/"mediamtx.yml").read_text())
         self.assertEqual(set(config["paths"]), {self.ident, second})
+
+    def test_local_account_lifecycle(self):
+        admin = self.cookie
+        original = dict(name="operator", password="viewer-fixture1", cameras=[self.ident])
+        self.assertEqual(self.call("/api/viewers", original, admin)[0], 201)
+        _, _, session = self.call("/api/login", original)
+        self.assertEqual(self.call("/api/users", cookie=session)[0], 403)
+        self.assertEqual(self.call("/api/users/update", {}, session)[0], 403)
+        self.assertEqual(self.call("/api/users")[0], 401)
+        accounts = json.loads(self.call("/api/users", cookie=admin)[1])
+        viewer = next(a for a in accounts if a["role"] == "viewer")
+        self.assertEqual(set(viewer), {"role", "name", "enabled", "cameras", "revision"})
+        path = "/api/users/update"
+        edit = dict(name=viewer["name"], revision=0, enabled=True, cameras=[])
+        self.assertEqual(self.call(path, dict(edit, name="owner", enabled=False), admin)[0], 409)
+        self.assertEqual(self.call(path, dict(edit, cameras=["missing"]), admin)[0], 400)
+        self.assertEqual(self.call(path, edit, admin)[0], 200)
+        self.assertEqual(self.call(path, edit, admin)[0], 409)
+        self.assertEqual(json.loads(self.call("/api/cameras", cookie=session)[1]), [])
+        self.assertEqual(self.call(path, dict(edit, revision=1, enabled=False), admin)[0], 200)
+        self.assertEqual(self.call("/api/login", original)[0], 401)
+        self.assertEqual(self.call("/api/cameras", cookie=session)[0], 401)
+        self.assertEqual(self.call(path, dict(edit, revision=2, cameras=[self.ident]), admin)[0], 200)
+        self.assertEqual(self.call("/api/cameras", cookie=session)[0], 401)
+        _, _, restored = self.call("/api/login", original)
+        self.assertEqual(json.loads(self.call("/api/cameras", cookie=restored)[1])[0]["id"], self.ident)
+        new = "replacement-fixture"
+        self.assertEqual(self.call(path, dict(edit, revision=3, password=new), admin)[0], 200)
+        self.assertEqual(self.call("/api/cameras", cookie=restored)[0], 401)
+        self.assertEqual(self.call("/api/login", original)[0], 401)
+        code, _, reset = self.call("/api/login", dict(original, password=new))
+        self.assertEqual(code, 200)
+        self.assertEqual(self.call("/api/password", dict(current="wrong", password=new), reset)[0], 400)
+        self.assertEqual(self.call("/api/password", dict(current=new, password=original["password"]), reset)[0], 200)
+        self.assertEqual(self.call("/api/cameras", cookie=reset)[0], 401)
+        self.assertEqual(self.call("/api/login", original)[0], 200)
+
+
+class AccountMigrationTests(TestCase):
+    def test_legacy_users_migrate_and_reopen(self):
+        import sqlite3
+        from store import password_hash
+        with TemporaryDirectory() as root:
+            with sqlite3.connect(Path(root) / "platform.sqlite") as db:
+                db.execute("CREATE TABLE users(name TEXT PRIMARY KEY,salt BLOB,digest TEXT,role TEXT,cameras TEXT)")
+                db.execute("INSERT INTO users VALUES (?,?,?,?,?)", ("legacy", bytes(16),
+                           password_hash("legacy-fixture", bytes(16)), "viewer", json.dumps(["fixture-camera"])))
+            store = Store(root)
+            token = store.login("legacy", "legacy-fixture")
+            reopened = Store(root)
+            self.assertEqual(json.loads(reopened.session(token)["cameras"]), ["fixture-camera"])
+            self.assertTrue(reopened.accounts()[0]["enabled"])

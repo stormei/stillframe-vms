@@ -109,11 +109,32 @@ class Handler(BaseHTTPRequestHandler):
                 if not token:
                     self.server.failures.append(now);return self.err(401,"Invalid sign-in.")
             return self.respond(200,{"ok":True},cookie=f"stillframe={token}; HttpOnly; SameSite=Strict; Path=/; Max-Age=43200")
-        if not user:return self.err(401,"Sign in to continue.")
-        admin=user["role"]=="owner"
         if path=="/api/logout" and post:
             with self.store.db() as db:db.execute("DELETE FROM sessions WHERE token=?",(hashlib.sha256(self.token().encode()).hexdigest(),))
             return self.respond(200,{},cookie="stillframe=; HttpOnly; SameSite=Strict; Path=/; Max-Age=0")
+        if not user:return self.err(401,"Sign in to continue.")
+        admin=user["role"]=="owner"
+        if path == "/api/users" or path == "/api/users/update":
+            if not admin:
+                return self.err(403, "Owner access required.")
+            if path == "/api/users" and not post:
+                return self.respond(200, self.store.accounts())
+            if path == "/api/users/update" and post:
+                if not self.store.update_viewer(data):
+                    return self.err(409, "Account changed or unavailable. Reload accounts before editing.")
+                return self.respond(200, {"ok": True})
+            return self.err(405, "Unsupported method.")
+        if path == "/api/password" and post:
+            with self.server.auth_lock:
+                now = time.monotonic()
+                attempts = [t for t in self.server.password_failures.get(user["name"], []) if now-t < 60]
+                if len(attempts) >= 10:
+                    return self.err(429, "Too many attempts. Retry in one minute.")
+                if not self.store.change_password(user["name"], data.get("current"), data.get("password")):
+                    self.server.password_failures[user["name"]] = attempts + [now]
+                    return self.err(400, "Current password incorrect or account changed.")
+                self.server.password_failures.pop(user["name"], None)
+            return self.respond(200, {"ok": True}, cookie="stillframe=; HttpOnly; SameSite=Strict; Path=/; Max-Age=0")
         permitted=[c for c in self.store.cameras() if admin or c["id"] in json.loads(user["cameras"])]
         if path=="/api/discover" and post:
             if not admin:return self.err(403,"Owner access required.")
@@ -242,7 +263,7 @@ def make_server(directory,bind="127.0.0.1",port=7080):
     except Exception:
         http.server_close()
         raise
-    http.store=db;http.failures=[];http.auth_lock=threading.Lock();http.discovery_lock=threading.Lock()
+    http.store=db;http.password_failures={};http.failures=[];http.auth_lock=threading.Lock();http.discovery_lock=threading.Lock()
     port=http.server_port
     http.hosts={f"127.0.0.1:{port}",f"localhost:{port}"}
     http.assets={"/review":STATIC/"review-page.html","/":STATIC/"index.html","/platform.js":STATIC/"platform.js","/platform.css":STATIC/"platform.css",
