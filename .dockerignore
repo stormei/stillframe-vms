@@ -7,3 +7,10 @@ Stillframe.html
 **/mediamtx.yml
 **/recordings/
 hikvision-test-result.json
+
+.git
+.stillframe*/
+*.bundle
+generated_images/
+
+web/angular/.compiled

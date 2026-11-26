@@ -1,0 +1,8 @@
+{
+  "name": "@twynix/suite-ui",
+  "version": "0.1.0",
+  "type": "module",
+  "sideEffects": false,
+  "exports": {".": {"types": "./public-api.d.ts", "default": "./suite-ui.mjs"}},
+  "peerDependencies": {"@angular/core": "^22.2.0"}
+}

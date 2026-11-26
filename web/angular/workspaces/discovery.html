@@ -1,0 +1,83 @@
+<summary>Search network for cameras</summary>
+<form #form id="discover" (input)="clear()" (submit)="search($event)">
+  <p>
+    Find ONVIF cameras on the local network and Hikvision ISAPI cameras on HTTP
+    port 80. Results are limited to the selected IP range.
+  </p>
+  <div class="pair">
+    <label
+      >First IP address<input
+        [disabled]="busy()"
+        name="start"
+        required
+        placeholder="192.168.1.1" /></label
+    ><label
+      >Last IP address<input
+        [disabled]="busy()"
+        name="end"
+        required
+        placeholder="192.168.1.254"
+    /></label>
+  </div>
+  <div class="pair">
+    <label
+      >Camera username<input
+        [disabled]="busy()"
+        name="username"
+        required
+        maxlength="80"
+        value="admin"
+        autocomplete="off" /></label
+    ><label
+      >Camera password<input
+        [disabled]="busy()"
+        type="password"
+        name="password"
+        maxlength="256"
+        required
+        autocomplete="off"
+    /></label>
+  </div>
+  <button id="search" [disabled]="busy()">
+    <svg class="commandIcon" aria-hidden="true" focusable="false">
+      <use href="#icon-magnifying-glass"></use></svg
+    >Search network
+  </button>
+</form>
+<p id="searchStatus" role="status">{{ status() }}</p>
+<div id="discovered">
+  @for (c of candidates(); track $index) {
+    <label class="check"
+      ><input
+        #pick
+        type="checkbox"
+        [value]="c.host"
+        [disabled]="busy() || !eligible(c)"
+        [checked]="c.selected"
+        (change)="c.selected = pick.checked"
+      />{{ c.name }} · {{ c.host }}{{ c.model ? " · " + c.model : ""
+      }}{{ c.known ? " · Already added" : ""
+      }}{{ c.added ? " · Imported" : "" }}
+      @if (c.status === "wrong_credentials") {
+        <span class="credentialWarning">Wrong credentials</span>
+      }
+      @if (!c.known && c.status === "stream_path_required") {
+        Stream path required
+      }
+    </label>
+    @if (!c.known && c.status === "stream_path_required") {
+      <button type="button" [disabled]="busy()" (click)="edit(c)">
+        Configure stream
+      </button>
+    }
+  }
+</div>
+<button
+  class="primary"
+  id="import"
+  [disabled]="busy()"
+  [hidden]="!available"
+  (click)="save()"
+>
+  Import selected cameras
+</button>

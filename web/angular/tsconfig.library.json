@@ -1,0 +1,6 @@
+{
+  "extends": "./tsconfig.json",
+  "compilerOptions": {"declaration": true, "outDir": ".compiled/library", "rootDir": "suite-ui"},
+  "angularCompilerOptions": {"compilationMode": "partial"},
+  "files": ["suite-ui/public-api.ts"]
+}

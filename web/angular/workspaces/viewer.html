@@ -1,0 +1,707 @@
+<div class="toolbar viewerTools" [hidden]="controls.embedded()">
+  <label id="savedViewPicker"
+    >View<select
+      #view
+      id="savedView"
+      [disabled]="map()?.editing()"
+      (change)="history.choose(view.value)"
+    >
+      <option value="" disabled [selected]="!history.active()">
+        Single camera
+      </option>
+      <option value="all" [selected]="history.active() === 'all'">
+        All cameras
+      </option>
+      @for (group of history.groups(); track group.label) {
+        <optgroup [label]="group.label">
+          @for (v of group.views; track v.id) {
+            <option [value]="v.id" [selected]="history.active() === v.id">
+              {{ v.name }}
+            </option>
+          }
+        </optgroup>
+      }
+    </select></label
+  >
+  <button
+    id="mapNav"
+    [hidden]="!controls.session()?.cameraMap"
+    [attr.aria-pressed]="controls.mapping()"
+    (click)="controls.actions()?.openMap($event)"
+  >
+    {{ controls.mapping() ? "Return to view" : "Map" }}
+  </button>
+  @if (controls.mapping()) {
+    <button
+      [hidden]="map()?.editing() || !canShowActivity()"
+      id="mapActivity"
+      (click)="controls.actions()?.eventsToggle($event)"
+      aria-controls="eventsPanel"
+    >
+      Activity
+    </button>
+  }
+</div>
+<p class="panel" id="empty" hidden>
+  <span id="emptyMessage"></span>
+  <button
+    id="emptyAdd"
+    (click)="controls.actions()?.emptyAdd($event)"
+    class="primary"
+    hidden
+  >
+    Add a camera
+  </button>
+</p>
+<div id="cameraPane" [class.mapping]="controls.mapping()">
+  <section
+    id="siteMap"
+    [hidden]="!controls.mapping()"
+    aria-labelledby="mapTitle"
+    cameramap
+  ></section>
+
+  <aside
+    class="panel directory"
+    id="cameraDirectory"
+    aria-label="Camera directory"
+  >
+    <div class="dirHead">
+      <h2>Cameras</h2>
+      <span id="cameraCount">{{ directory.cameras().length }}</span>
+    </div>
+    <div id="cameraGrid" sfDirectory></div>
+  </aside>
+  <div class="monitor">
+    <div class="pageHead">
+      <div class="playerContext">
+        <h1 id="cameraName" tabindex="-1"></h1>
+        <strong id="state"></strong><time id="playerClock" hidden></time
+        ><span id="checked"></span>
+      </div>
+      <select
+        id="cameraSelect"
+        (change)="controls.actions()?.cameraSelect($event)"
+        aria-label="Select camera"
+      >
+        @for (camera of directory.cameras(); track camera.id) {
+          <option [value]="camera.id">{{ camera.name }}</option>
+        }
+      </select>
+    </div>
+    <section class="panel player" aria-labelledby="cameraName">
+      <div class="stage" id="playerStage">
+        <div class="mediaFrame">
+          <div class="video" id="video"></div>
+          <video
+            id="recordedVideo"
+            controls
+            controlslist="nodownload"
+            playsinline
+            muted
+            hidden
+          ></video>
+          <p id="playbackMessage" hidden></p>
+        </div>
+        <div class="transport consoleBar" aria-label="Camera controls">
+          <div class="modeSwitch" aria-label="Viewing mode">
+            <button
+              id="backLive"
+              (click)="controls.actions()?.backLive($event)"
+            >
+              Live</button
+            ><button id="browse" (click)="controls.actions()?.browse($event)">
+              <svg class="commandIcon" aria-hidden="true" focusable="false">
+                <use href="#icon-clock-rotate-left"></use></svg
+              >Playback
+            </button>
+          </div>
+          <div class="consoleSeek" id="archiveTools" hidden>
+            <button
+              id="backTen"
+              (click)="controls.actions()?.backTen($event)"
+              aria-label="Back 10 seconds"
+            >
+              −10 s</button
+            ><button
+              id="singlePlay"
+              (click)="controls.actions()?.playPause($event)"
+              disabled
+            >
+              Play</button
+            ><button
+              id="forwardTen"
+              (click)="controls.actions()?.forwardTen($event)"
+              aria-label="Forward 10 seconds"
+            >
+              +10 s
+            </button>
+          </div>
+          <button id="live" (click)="controls.actions()?.live($event)">
+            Retry live
+          </button>
+          <div class="consoleEnd">
+            <button
+              id="eventsToggle"
+              (click)="controls.actions()?.eventsToggle($event)"
+              aria-controls="eventsPanel"
+              aria-expanded="false"
+            >
+              <svg class="commandIcon" aria-hidden="true" focusable="false">
+                <use href="#icon-list"></use></svg
+              >Activity
+            </button>
+            <details class="consoleMore">
+              <summary aria-label="Camera commands" title="Camera commands">
+                <span aria-hidden="true">•••</span>
+              </summary>
+              <div class="consoleCommands">
+                <div id="archiveMenuTools" hidden>
+                  <button
+                    id="previousSpan"
+                    (click)="controls.actions()?.previousSpan($event)"
+                    title="Previous recording"
+                    aria-label="Previous recording"
+                  >
+                    <svg
+                      class="commandIcon"
+                      aria-hidden="true"
+                      focusable="false"
+                    >
+                      <use href="#icon-backward-step"></use></svg
+                    >Previous recording</button
+                  ><button
+                    id="nextSpan"
+                    (click)="controls.actions()?.nextSpan($event)"
+                    title="Next recording"
+                    aria-label="Next recording"
+                  >
+                    <svg
+                      class="commandIcon"
+                      aria-hidden="true"
+                      focusable="false"
+                    >
+                      <use href="#icon-forward-step"></use></svg
+                    >Next recording</button
+                  ><label
+                    >Playback speed<select
+                      id="speed"
+                      (change)="controls.actions()?.speed($event)"
+                      aria-label="Playback speed"
+                    >
+                      <option value="0.5">0.5×</option>
+                      <option value="1" selected>1×</option>
+                      <option value="2">2×</option>
+                      <option value="4">4×</option>
+                    </select></label
+                  >
+                </div>
+                <button
+                  id="replay"
+                  (click)="controls.actions()?.replay($event)"
+                >
+                  Replay 30 s</button
+                ><button
+                  id="preview"
+                  (click)="controls.actions()?.preview($event)"
+                >
+                  <svg class="commandIcon" aria-hidden="true" focusable="false">
+                    <use href="#icon-camera"></use></svg
+                  >Snapshot</button
+                ><button
+                  id="operatorTest"
+                  (click)="controls.actions()?.operatorTest($event)"
+                  hidden
+                >
+                  Test connection</button
+                ><button
+                  id="expandPlayer"
+                  (click)="controls.actions()?.expandPlayer($event)"
+                >
+                  Full screen</button
+                ><button
+                  id="openWall"
+                  (click)="controls.actions()?.openWall($event)"
+                >
+                  <svg class="commandIcon" aria-hidden="true" focusable="false">
+                    <use href="#icon-table-cells-large"></use></svg
+                  >Camera wall
+                </button>
+              </div>
+            </details>
+          </div>
+        </div>
+      </div>
+      <div class="statusLine"><span id="recordState"></span></div>
+      <p id="operatorResult" role="status" hidden></p>
+      <section id="archivePane">
+        <div class="toolbar timelineHead">
+          <h2>Recording timeline</h2>
+          <select
+            id="timelineWindow"
+            (change)="controls.actions()?.timelineWindow($event)"
+            aria-label="Timeline window"
+          >
+            <option value="15">15 min</option>
+            <option value="60" selected>1 hour</option>
+            <option value="360">6 hours</option></select
+          ><button
+            id="reviewClip"
+            (click)="controls.actions()?.reviewClip($event)"
+          >
+            Find a change</button
+          ><button id="refresh" (click)="controls.actions()?.refresh($event)">
+            Refresh recordings
+          </button>
+        </div>
+        <div id="timeTrack">
+          <div id="coverage">
+            @for (b of singleHistory.bars(); track $index) {
+              @if (b.kind === "footage") {
+                <span
+                  [title]="b.title"
+                  [style.left.%]="b.left"
+                  [style.width.%]="b.width"
+                ></span>
+              } @else {
+                <i
+                  [class]="b.kind"
+                  [title]="b.title"
+                  [style.left.%]="b.left"
+                  [style.width.%]="b.width"
+                ></i>
+              }
+            }
+          </div>
+          <input
+            type="range"
+            id="scrubber"
+            (change)="controls.actions()?.scrubber($event)"
+            aria-label="Playback timeline"
+            step="1"
+          />
+        </div>
+        <div class="toolbar timeLabels">
+          <span id="leftTime"></span><strong id="playTime"></strong
+          ><span id="rightTime"></span>
+        </div>
+        <div class="legend">
+          <span>Recorded</span><span>No footage</span
+          ><span class="monitoredKey">Monitored</span
+          ><span class="eventKey">Motion</span
+          ><span class="outageKey">Outage</span
+          ><span class="unknownKey">Coverage unknown</span>
+        </div>
+        <p id="archiveStatus" role="status"></p>
+        <div class="timelineActions">
+          <details>
+            <summary>Jump to time</summary>
+            <div class="toolbar">
+              <label
+                >Local date and time<input
+                  id="jumpTime"
+                  type="datetime-local"
+                  step="1" /></label
+              ><button
+                id="jump"
+                (click)="controls.actions()?.jumpToTime($event)"
+              >
+                Go to time
+              </button>
+            </div>
+          </details>
+          <details>
+            <summary>Marked range</summary>
+            <div class="toolbar">
+              <label
+                >Clip start<input
+                  id="clipStart"
+                  type="datetime-local"
+                  step="1" /></label
+              ><button
+                id="markStart"
+                (click)="controls.actions()?.markStart($event)"
+              >
+                Mark start</button
+              ><label
+                >Clip end<input
+                  id="clipEnd"
+                  type="datetime-local"
+                  step="1" /></label
+              ><button
+                id="markEnd"
+                (click)="controls.actions()?.markEnd($event)"
+              >
+                Mark end</button
+              ><button
+                id="exportClip"
+                (click)="controls.actions()?.exportClip($event)"
+              >
+                <svg class="commandIcon" aria-hidden="true" focusable="false">
+                  <use href="#icon-download"></use></svg
+                >Export MP4</button
+              ><button
+                id="reviewMarked"
+                (click)="controls.actions()?.reviewMarked($event)"
+              >
+                Review marked clip
+              </button>
+            </div>
+          </details>
+        </div>
+      </section>
+    </section>
+  </div>
+  <section id="wall" hidden aria-label="Multi-camera viewer">
+    <div class="pageHead">
+      <h1 id="wallName">All cameras</h1>
+      <time id="boardTime"></time>
+    </div>
+    <div wallGrid id="wallGrid"></div>
+    <div class="transport consoleBar" aria-label="Wall controls">
+      <div class="modeSwitch" aria-label="Viewing mode">
+        <button id="wallLive" (click)="wall?.setMode(false)">Live</button
+        ><button id="wallMode" (click)="wall?.setMode(true)">
+          <svg class="commandIcon" aria-hidden="true">
+            <use href="#icon-clock-rotate-left"></use></svg
+          >Playback
+        </button>
+      </div>
+      <div class="consoleSeek" id="wallPlaybackKeys" hidden>
+        <button id="wallBack" (click)="wall?.back()">−10 s</button
+        ><button id="wallPlay" (click)="wall?.playPause()">Play</button
+        ><button id="wallForward" (click)="wall?.forward()">+10 s</button>
+      </div>
+      <div class="consoleEnd">
+        <button id="wallPanel" (click)="controls.actions()?.wallPanel($event)">
+          <svg class="commandIcon" aria-hidden="true" focusable="false">
+            <use href="#icon-list"></use></svg
+          >Activity
+        </button>
+        <details class="consoleMore">
+          <summary aria-label="Wall commands" title="Wall commands">
+            <span aria-hidden="true">•••</span>
+          </summary>
+          <div class="consoleCommands">
+            <button
+              id="wallPrev"
+              (click)="wall?.previousEvent()"
+              aria-label="Previous event"
+            >
+              <svg class="commandIcon" aria-hidden="true" focusable="false">
+                <use href="#icon-backward-step"></use></svg
+              >Previous event</button
+            ><button
+              id="wallNext"
+              (click)="wall?.nextEvent()"
+              aria-label="Next event"
+            >
+              <svg class="commandIcon" aria-hidden="true" focusable="false">
+                <use href="#icon-forward-step"></use></svg
+              >Next event</button
+            ><label
+              >Playback speed<select
+                id="wallSpeed"
+                (change)="wall?.speed()"
+                aria-label="Playback speed"
+              >
+                <option>0.5</option>
+                <option selected>1</option>
+                <option>2</option>
+                <option>4</option>
+              </select></label
+            ><button id="tileReplay" (click)="wall?.replay()">
+              Replay tile 30 s</button
+            ><button id="maximizeTile" (click)="wall?.maximize()">
+              Maximize tile</button
+            ><button id="wallFull" (click)="wall?.fullscreen()">
+              Full screen</button
+            ><button id="boardSingle" (click)="wall?.single()">
+              Single camera
+            </button>
+          </div>
+        </details>
+      </div>
+    </div>
+    <section class="panel">
+      <div class="toolbar timelineHead">
+        <h2>Recording timeline</h2>
+        <select id="wallZoom" (change)="wall?.zoom()" aria-label="Time window">
+          <option value="15">15 minutes</option>
+          <option value="60" selected>1 hour</option>
+          <option value="360">6 hours</option></select
+        ><button id="boardRegion" (click)="wall?.reviewRegion()">
+          Find a change</button
+        ><button id="boardRefresh" (click)="wall?.refresh()">Refresh</button>
+      </div>
+      <div class="wallRuler">
+        <span id="wallFrom"></span><span id="wallTo"></span>
+      </div>
+      <div id="wallTracks">
+        @for (row of history.tracks(); track $index) {
+          <div class="trackRow">
+            <small>{{ row.name }}</small>
+            <div class="trackBars" (click)="history.seek($event)">
+              @for (bar of row.bars; track $index) {
+                <i
+                  [class]="bar.kind"
+                  [style.left.%]="bar.left"
+                  [style.width.%]="bar.width"
+                ></i>
+              }
+            </div>
+          </div>
+        }
+      </div>
+      <input
+        id="wallScrub"
+        (input)="wall?.scrub()"
+        type="range"
+        min="0"
+        max="10000"
+        aria-label="Shared playback time"
+      />
+      <div class="legend">
+        <span>Recorded</span><span>No footage</span
+        ><span class="monitoredKey">Monitored</span
+        ><span class="eventKey">Motion</span
+        ><span class="outageKey">Outage</span
+        ><span class="unknownKey">Coverage unknown</span
+        ><span class="faultKey">System fault</span>
+      </div>
+
+      <div class="timelineActions">
+        <details>
+          <summary>Jump to time</summary>
+          <div class="toolbar">
+            <label
+              >Local time<input
+                type="datetime-local"
+                step="1"
+                id="boardDate" /></label
+            ><button id="wallGoto" (click)="wall?.goTo()">Go to time</button>
+          </div>
+        </details>
+        <details>
+          <summary>Marked range</summary>
+          <div class="toolbar">
+            <button id="boardIn" (click)="wall?.markIn()">Mark start</button
+            ><button id="boardOut" (click)="wall?.markOut()">Mark end</button
+            ><output id="wallMarks"></output
+            ><button id="boardMarkedRegion" (click)="wall?.reviewRange()">
+              Review marked range</button
+            ><button
+              id="boardBookmark"
+              (click)="archive.open(bookmarkDialog, false)"
+            >
+              Bookmark range</button
+            ><button
+              id="boardExport"
+              (click)="archive.open(exportDialog, true)"
+            >
+              <svg class="commandIcon" aria-hidden="true" focusable="false">
+                <use href="#icon-download"></use></svg
+              >Export range</button
+            ><button id="refreshJobs" (click)="archive.listJobs()">
+              Export jobs
+            </button>
+          </div>
+          <div id="boardJobs">
+            @for (job of archive.jobs(); track job.id) {
+              <div>
+                {{ job.state }} · {{ job.progress }}%
+                @if (job.state === "ready") {
+                  <a [href]="'/api/exports/' + job.id">Download ZIP</a>
+                }
+                @if (job.state === "running") {
+                  <button (click)="archive.jobAction(job, true)">Cancel</button>
+                }
+                @if (
+                  ["failed", "cancelled", "interrupted", "expired"].includes(
+                    job.state
+                  )
+                ) {
+                  <button (click)="archive.jobAction(job, false)">Retry</button>
+                }
+              </div>
+            }
+          </div>
+        </details>
+      </div>
+    </section>
+  </section>
+  <aside id="eventsDock" aria-label="Camera events">
+    <section
+      class="panel"
+      id="eventsPanel"
+      [inert]="controls.mapping() && map()?.editing()"
+      (keydown)="controls.actions()?.eventsKey($event)"
+      aria-labelledby="eventsTitle"
+      hidden
+    >
+      <div class="dirHead">
+        <h2 id="eventsTitle">Activity</h2>
+        <button
+          id="eventsClose"
+          (click)="controls.actions()?.eventsClose($event)"
+          aria-label="Close activity"
+        >
+          Close
+        </button>
+      </div>
+      <div id="wallEvents" hidden>
+        <label
+          >Camera<select id="boardFilter" (change)="wall?.filterCamera()">
+            <option value="@selected">Selected camera</option>
+            <option value="">All cameras in this view</option>
+            @for (c of history.filters(); track c.id) {
+              <option [value]="c.id">{{ c.name }}</option>
+            }
+          </select></label
+        ><label
+          >Type<select id="eventType" (change)="wall?.filterEvents()">
+            <option value="all">All events</option>
+            <option value="motion">Motion</option>
+            <option value="fault">Faults</option>
+          </select></label
+        >
+        <div id="boardResults">
+          @for (row of history.events(); track $index) {
+            <button (click)="history.review(row, false)">
+              @if (row.thumbnail) {
+                <img
+                  alt=""
+                  loading="lazy"
+                  [src]="history.thumbnail(row)"
+                  (error)="history.hideThumbnail(row, false)"
+                />
+              }
+              {{ row.name }} · {{ row.kind }} · {{ history.clock(row.start) }} ·
+              {{ history.round(row.end - row.start) }} s
+            </button>
+          }
+          @if (history.eventMessage(); as message) {
+            <p>{{ message }}</p>
+          }
+        </div>
+        <details>
+          <summary>Search history</summary>
+          <label
+            >From<input id="eventStart" type="datetime-local" step="1" /></label
+          ><label
+            >To<input id="eventEnd" type="datetime-local" step="1" /></label
+          ><button id="searchHistory" (click)="wall?.searchHistory()">
+            Search events
+          </button>
+          <div id="searchResults">
+            @for (row of history.results(); track $index) {
+              <button (click)="history.review(row, true)">
+                @if (row.thumbnail) {
+                  <img
+                    alt=""
+                    loading="lazy"
+                    [src]="history.thumbnail(row)"
+                    (error)="history.hideThumbnail(row, true)"
+                  />
+                }
+                {{ row.name }} · {{ row.kind }} ·
+                {{ history.date(row.start) }} ·
+                {{ history.round(row.end - row.start) }} s
+              </button>
+            }
+            @if (history.searchMessage(); as message) {
+              <p>{{ message }}</p>
+            }
+          </div>
+        </details>
+        <button id="loadBookmarks" (click)="archive.listBookmarks()">
+          My bookmarks
+        </button>
+        <div id="boardBookmarks">
+          @for (b of archive.bookmarks(); track b.id) {
+            <button (click)="archive.reopen(b)">
+              {{ b.name }} · {{ archive.date(b.start) }}</button
+            ><small
+              >{{ b.author }} · {{ b.note }} · {{ archive.time(b.start) }}–{{
+                archive.time(b.end)
+              }}</small
+            ><small>{{ b.coverage }}</small
+            ><button (click)="archive.remove(b)">Remove bookmark</button>
+          }
+        </div>
+      </div>
+      <div id="eventHistory">
+        <p id="eventSummary" role="status">{{ singleHistory.summary() }}</p>
+        <div id="eventList">
+          @for (e of singleHistory.events(); track $index) {
+            <button
+              [class.faultEvent]="e.fault"
+              [disabled]="e.target === null"
+              (click)="e.target !== null && singleHistory.play(e.target)"
+            >
+              <span>{{ e.label }}</span
+              ><time [attr.datetime]="singleHistory.iso(e.time)">{{
+                singleHistory.clock(e.time)
+              }}</time>
+              @if (e.target === null) {
+                <small>No retained footage</small>
+              }
+            </button>
+          }
+        </div>
+        <button
+          id="retryHistory"
+          (click)="controls.actions()?.retryHistory($event)"
+          [hidden]="!singleHistory.retry()"
+        >
+          Retry activity
+        </button>
+      </div>
+    </section>
+  </aside>
+  <dialog
+    id="eventsSheet"
+    (cancel)="controls.actions()?.cancelSheet($event)"
+    aria-labelledby="eventsTitle"
+  ></dialog>
+</div>
+<dialog
+  #bookmarkDialog
+  id="bookmarkDialog"
+  aria-labelledby="bookmarkDialogTitle"
+>
+  <h2 id="bookmarkDialogTitle">Bookmark range</h2>
+  <form
+    id="bookmarkForm"
+    (submit)="
+      archive.saveBookmark($event, bookmarkDialog, name.value, note.value)
+    "
+  >
+    <label>Title<input #name id="bookmarkName" required maxlength="80" /></label
+    ><label
+      >Note<textarea #note id="bookmarkNote" maxlength="2048"></textarea></label
+    ><button [disabled]="archive.saving()">Save bookmark</button
+    ><output id="bookmarkError">{{ archive.bookmarkError() }}</output>
+  </form>
+  <form method="dialog"><button>Close</button></form>
+</dialog>
+<dialog #exportDialog id="exportDialog" aria-labelledby="exportDialogTitle">
+  <h2 id="exportDialogTitle">Export coverage</h2>
+  <form id="exportForm" (submit)="archive.export($event, exportDialog)">
+    <div id="exportSelection">
+      @for (c of archive.candidates(); track c.camera.id) {
+        <label
+          ><input
+            #box
+            type="checkbox"
+            [checked]="c.checked"
+            (change)="c.checked = box.checked"
+          />{{ c.camera.name }}<small>{{ c.coverage }}</small></label
+        >
+      }
+    </div>
+    <button [disabled]="archive.saving()">Queue export</button
+    ><output id="packageError">{{ archive.exportError() }}</output>
+  </form>
+  <form method="dialog"><button>Close</button></form>
+</dialog>

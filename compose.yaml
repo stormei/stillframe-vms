@@ -2,16 +2,17 @@ services:
   stillframe:
     build: .
     environment:
+      STILLFRAME_LAN_IP: "${STILLFRAME_LAN_IP:-127.0.0.1}"
       STILLFRAME_RAM: /run/stillframe-motion
     ports:
-      - "127.0.0.1:7080:7080"
+      - "${STILLFRAME_LAN_IP:-127.0.0.1}:7080:7080"
     volumes:
       - platform-data:/data
       - motion-ram:/run/stillframe-motion
     read_only: true
     restart: unless-stopped
     healthcheck:
-      test: ["CMD","python","-c","import urllib.request; urllib.request.urlopen('http://127.0.0.1:7080/api/session',timeout=2).close()"]
+      test: ["CMD","stillframe","-healthcheck"]
       interval: 5s
       timeout: 3s
       retries: 10

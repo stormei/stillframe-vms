@@ -1,0 +1,160 @@
+<div class="pageHead">
+  <h1 id="mapTitle">Camera map</h1>
+  <label class="mapWindow"
+    >Motion in the last
+    <select #lookback id="mapWindow" (change)="minutes.set(+lookback.value)">
+      <option value="5">5 minutes</option>
+      <option value="15">15 minutes</option>
+      <option value="60">1 hour</option>
+      <option value="120">2 hours</option>
+    </select></label
+  ><button
+    #editButton
+    id="mapEdit"
+    [hidden]="!editor() || editing() || !ready()"
+    (click)="startEdit()"
+  >
+    <svg class="commandIcon" aria-hidden="true" focusable="false">
+      <use href="#icon-pen"></use></svg
+    >Edit map
+  </button>
+</div>
+<div class="mapLayout">
+  <aside class="panel" id="mapTools" [hidden]="!editing()" [inert]="saving()">
+    <h2>Map settings</h2>
+    <label
+      >Background image<input
+        #file
+        id="mapFile"
+        (change)="pickFile(file)"
+        type="file"
+        accept="image/png,image/jpeg" /></label
+    ><small>PNG or JPEG · up to 5 MiB</small>
+    <h2>Cameras</h2>
+    <p>
+      Select a camera and click the plan, or drag it into place. Arrow keys move
+      a focused marker.
+    </p>
+    <div id="mapPalette">
+      @for (camera of directory.cameras(); track camera.id) {
+        <button
+          [attr.data-camera]="camera.id"
+          draggable="true"
+          [attr.aria-pressed]="chosen() === camera.id"
+          (dragstart)="drag($event, camera.id)"
+          (click)="palette(camera.id)"
+        >
+          <svg class="commandIcon" aria-hidden="true">
+            <use href="#icon-video" /></svg
+          >{{ camera.name }}
+        </button>
+      }
+    </div>
+    <div class="toolbar">
+      <button id="mapRemove" [disabled]="!canRemove()" (click)="remove()">
+        Remove marker
+      </button>
+    </div>
+    <div class="toolbar">
+      <button
+        id="mapSave"
+        [disabled]="reading() || saving()"
+        (click)="save()"
+        class="primary"
+      >
+        <svg class="commandIcon" aria-hidden="true" focusable="false">
+          <use href="#icon-floppy-disk"></use></svg
+        >Save map</button
+      ><button id="mapCancel" (click)="cancel()">Cancel</button>
+    </div>
+  </aside>
+  <section class="panel mapBoard" aria-label="Site plan">
+    <p id="mapEmpty" [hidden]="source()">
+      {{
+        editing()
+          ? "Choose a background image to place cameras."
+          : "No camera map available."
+      }}
+    </p>
+    <div
+      #canvas
+      id="mapCanvas"
+      [hidden]="!source()"
+      (dragover)="editing() && $event.preventDefault()"
+      (drop)="drop($event)"
+      (click)="point(chosen(), $event)"
+    >
+      <img
+        id="mapImage"
+        [attr.src]="source()"
+        (error)="imageError()"
+        alt="Site plan"
+        draggable="false"
+      />
+      <div id="mapPins">
+        @for (pin of layout().pins; track pin.camera) {
+          <button
+            #marker
+            class="mapMarker"
+            [attr.data-camera]="pin.camera"
+            [draggable]="editing()"
+            [attr.aria-pressed]="editing() ? chosen() === pin.camera : null"
+            [style.left.%]="pin.x * 100"
+            [style.top.%]="pin.y * 100"
+            [attr.data-align]="pin.x > 0.78 ? 'left' : 'right'"
+            [attr.data-motion]="recent(pin)"
+            [title]="name(pin.camera) + ' · ' + motion(pin)"
+            [attr.aria-label]="marker.title"
+            (click)="clickPin($event, marker, pin.camera)"
+            (keydown)="key($event, pin)"
+            (dragstart)="drag($event, pin.camera)"
+          >
+            <svg aria-hidden="true" viewBox="0 0 24 24">
+              <path
+                d="M2 6h13a1 1 0 011 1v3l6-3v10l-6-3v3a1 1 0 01-1 1H2z"
+              /></svg
+            ><span class="mapPinLabel" [attr.data-status]="motion(pin)">{{
+              name(pin.camera)
+            }}</span>
+          </button>
+        }
+      </div>
+    </div>
+  </section>
+</div>
+<p id="mapStatus" role="status">{{ status() }}</p>
+<button id="mapRetry" [hidden]="!retry()" (click)="retryImage()">Retry</button>
+<dialog
+  #dialog
+  id="mapDialog"
+  (close)="closed()"
+  aria-labelledby="mapCameraTitle"
+>
+  <div class="pageHead">
+    <h2 id="mapCameraTitle">{{ name(opened()) }}</h2>
+    <button id="mapClose" (click)="dialog.close()" autofocus>Close</button>
+  </div>
+  @if (lastMotion(); as time) {
+    <p>Latest motion · {{ time }}</p>
+  }
+  <div class="toolbar">
+    @if (playbackInstant() !== null && allowed("playback")) {
+      <button class="primary" (click)="showCamera(playbackInstant())">
+        Open at {{ playbackInstant() | date: "mediumTime" }}
+      </button>
+    }
+    @if (allowed("live")) {
+      <button (click)="showCamera(null)">Watch live</button>
+    }
+    @if (eventTime() !== null) {
+      <button (click)="showCamera(eventTime(), true)">Play event</button>
+    }
+    @if (allowed("playback") && playbackInstant() === null) {
+      <button (click)="showCamera(NaN)">Playback</button>
+    }
+  </div>
+  <p role="status">{{ recordingStatus() }}</p>
+  @if (recordingStatus() === "Recording history unavailable.") {
+    <button (click)="loadEvent()">Retry</button>
+  }
+</dialog>

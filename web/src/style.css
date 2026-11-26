@@ -6,8 +6,8 @@ body{background:var(--tx-app-background);color:var(--tx-text-default)}
 header{height:64px;background:var(--tx-surface-header)}
 .brand i{border-color:#d8e5ef}.local b{background:#a6d1e6}
 nav [aria-selected=true]{box-shadow:inset 0 -3px var(--tx-navigation-accent)}
-.screen,aside,.results,.source,button,select{background:#fff;border-color:var(--tx-border-default)}
-.primary{background:var(--tx-color-primary);border-color:var(--tx-color-primary);color:white}
+.screen,aside,.results,.source,button,select{background:var(--tx-surface-1);border-color:var(--tx-border-default)}
+.primary{background:var(--tx-color-primary-strong);border-color:var(--tx-color-primary-strong);color:white}
 .transport{background:#17243a}.transport input{accent-color:#79bbdc}
 small{color:#405167}aside p,#manage p,#cards,.foot{color:#5c6c81}
 #rect{border-color:#fff;outline:1px dashed #135a96}:focus-visible{outline-color:#4c8dc5}
@@ -19,3 +19,32 @@ header {gap:24px;padding-inline:clamp(12px,3vw,32px)}
 nav {gap:0}
 nav button {background:transparent;border:0;border-radius:0;color:white;font-weight:600}
 aside, .screen, .results {border-radius:6px}
+
+.commandIcon {
+  width: 1em;
+  height: 1em;
+  fill: currentColor;
+  vertical-align: -.125em;
+  pointer-events: none;
+  margin-inline-end: .45em;
+}
+@media (max-width: 520px) { header nav .commandIcon { display: none } }
+
+/* Keep the recording review consistent with the recorder transport and inspector. */
+.screen, .layout > aside, .results, .source { border-radius: 2px }
+.heading {
+  padding-bottom: 12px;
+  border-bottom: 1px solid var(--tx-border-default);
+}
+.heading h1 { font-size: clamp(24px, 2.25vw, 34px) }
+.transport { background: #15283b; border-top: 1px solid #405569 }
+.transport button { border-color: transparent }
+.transport button:hover:enabled { background: #31516c }
+.transport button:focus-visible { outline-color: #a6dcff }
+.layout > aside { border-top: 3px solid var(--tx-surface-header) }
+
+/* Use the same graphite transport and neutral inspector as the camera workspace. */
+.screen .transport {background:#202d39;border-color:#40505e}
+.screen .transport output {font-variant-numeric:tabular-nums}
+.layout > aside {border-top:0;border-inline-start:3px solid var(--tx-color-primary)}
+.results .resultTitle {border-bottom:1px solid var(--tx-border-default);padding-bottom:8px}

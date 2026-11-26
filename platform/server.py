@@ -10,7 +10,7 @@ import os
 from pathlib import Path
 import re
 import shutil
-import socket
+from socket import create_connection
 import subprocess
 import threading
 import time
@@ -19,7 +19,7 @@ import urllib.parse as url
 import urllib.request as request
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from discovery import addresses, discover
-from store import Store, required, motion_options
+from store import AdministrativeAccessDenied, ACCOUNT_ROLES, CAMERA_RIGHTS, Store, required, motion_options
 from motion import MotionManager, history
 
 ROOT=Path(__file__).resolve().parents[1]
@@ -80,6 +80,7 @@ class Handler(BaseHTTPRequestHandler):
     def dispatch(self,post):
         try:self.route(post)
         except (BrokenPipeError,ConnectionResetError):pass
+        except AdministrativeAccessDenied as exc:self.err(403,str(exc))
         except (ValueError,TypeError,KeyError) as exc:self.err(400,str(exc))
         except urllib.error.HTTPError as exc:self.err(502,"Upstream request failed (HTTP %s)."%exc.code)
         except (OSError,urllib.error.URLError):self.err(503,"Camera or media service unreachable from this host.")
@@ -113,14 +114,31 @@ class Handler(BaseHTTPRequestHandler):
             with self.store.db() as db:db.execute("DELETE FROM sessions WHERE token=?",(hashlib.sha256(self.token().encode()).hexdigest(),))
             return self.respond(200,{},cookie="stillframe=; HttpOnly; SameSite=Strict; Path=/; Max-Age=0")
         if not user:return self.err(401,"Sign in to continue.")
-        admin=user["role"]=="owner"
+        admin=user["role"] in ("owner", "administrator")
+        if path == "/api/groups":
+            if not admin:
+                return self.err(403, "Administrator access required.")
+            if not post:
+                return self.respond(200, self.store.groups())
+            ident = self.store.save_group(data, self.token())
+            if not ident:
+                return self.err(409, "Group changed. Reload before editing.")
+            return self.respond(200, {"id": ident})
         if path == "/api/users" or path == "/api/users/update":
             if not admin:
-                return self.err(403, "Owner access required.")
+                return self.err(403, "Administrator access required.")
             if path == "/api/users" and not post:
                 return self.respond(200, self.store.accounts())
+            if path == "/api/users" and post:
+                role = data.get("role")
+                if role not in ACCOUNT_ROLES:
+                    raise ValueError("Choose Administrator, Operator or Viewer.")
+                self.store.create_user(data["name"], data["password"], role, None, access=data, actor_token=self.token())
+                return self.respond(201, {"ok": True})
             if path == "/api/users/update" and post:
-                if not self.store.update_viewer(data):
+                if user["role"] == "administrator" and required(data.get("name"), 60) == user["name"]:
+                    return self.err(403, "Use your profile to change your own password.")
+                if not self.store.update_account(data, self.token()):
                     return self.err(409, "Account changed or unavailable. Reload accounts before editing.")
                 return self.respond(200, {"ok": True})
             return self.err(405, "Unsupported method.")
@@ -135,9 +153,9 @@ class Handler(BaseHTTPRequestHandler):
                     return self.err(400, "Current password incorrect or account changed.")
                 self.server.password_failures.pop(user["name"], None)
             return self.respond(200, {"ok": True}, cookie="stillframe=; HttpOnly; SameSite=Strict; Path=/; Max-Age=0")
-        permitted=[c for c in self.store.cameras() if admin or c["id"] in json.loads(user["cameras"])]
+        permitted=[c for c in self.store.cameras() if admin or c["id"] in user["permissions"]]
         if path=="/api/discover" and post:
-            if not admin:return self.err(403,"Owner access required.")
+            if not admin:return self.err(403,"Administrator access required.")
             hosts=addresses(required(data.get("start"),15),required(data.get("end"),15))
             username=required(data.get("username"),80)
             password=data.get("password")
@@ -156,26 +174,33 @@ class Handler(BaseHTTPRequestHandler):
             if not post:
                 keys=("id","name","mode","record","days","host","channel","username","port","stream_path") if admin else ("id","name","mode","record")
                 rows=[{k:c[k] for k in keys} for c in permitted]
+                for row in rows:
+                    row["permissions"] = CAMERA_RIGHTS if admin else user["permissions"][row["id"]]
                 if admin:
                     for row,c in zip(rows,permitted):
                         row["motion"]=motion_options({},json.loads(c["motion"]))
                 return self.respond(200,rows)
-            if not admin:return self.err(403,"Owner access required.")
+            if not admin:return self.err(403,"Administrator access required.")
             ident=self.store.save_camera(data,data.get("id"))
             self.server.motion.reconcile()
             return self.respond(200,{"id":ident})
         if path=="/api/viewers" and post:
-            if not admin:return self.err(403,"Owner access required.")
-            self.store.create_user(data["name"],data["password"],"viewer",data["cameras"])
+            if not admin:return self.err(403,"Administrator access required.")
+            self.store.create_user(data["name"],data["password"],"viewer",None,access=data, actor_token=self.token())
             return self.respond(201,{"ok":True})
-        match=re.fullmatch(r"/api/cameras/([a-f0-9]{16})/(status|snapshot|recordings|clip|test|detector-test|motion-history|live)(?:/(.*))?",path)
+        match=re.fullmatch(r"/api/cameras/([a-f0-9]{16})/(status|snapshot|recordings|clip|playback|test|detector-test|motion-history|live)(?:/(.*))?",path)
         if not match:return self.err(404,"Unknown route.")
         ident,action,suffix=match.groups()
         c=next((c for c in permitted if c["id"]==ident),None)
         if not c:return self.err(404,"Camera unavailable.")
         if post != (action in ("test","detector-test")):return self.err(405,"Unsupported method.")
+        needed = {"live": "live", "snapshot": "live", "status": "live", "playback": "playback",
+                  "recordings": "playback", "motion-history": "playback", "clip": "export"}
+        operator_test = user["role"] == "operator" and action == "test"
+        if not admin and not operator_test and needed.get(action) not in user["permissions"].get(ident, []):
+            return self.err(403, "Permission required for this action.")
         if action=="detector-test":
-            if not admin:return self.err(403,"Owner access required.")
+            if not admin:return self.err(403,"Administrator access required.")
             self.server.motion.reconcile(test=ident)
             return self.respond(200,{"ok":True})
         if action=="motion-history":
@@ -187,10 +212,9 @@ class Handler(BaseHTTPRequestHandler):
             projected=sum(max(0,min(end,r["end"])-max(start,r["start"])) for r in items if r["kind"]=="preview")
             return self.respond(200,dict(intervals=items,projectedSeconds=projected))
         if action=="test":
-            if not admin:return self.err(403,"Owner access required.")
             report={}
             try:
-                with socket.create_connection((c["host"],c["port"]),timeout=3):pass
+                with create_connection((c["host"],c["port"]),timeout=3):pass
                 report["rtsp"]="TCP connection established"
             except OSError as e:report["rtsp"]="Unreachable: "+str(e)
             try:camera_snapshot(c);report["snapshot"]="Authenticated JPEG received"
@@ -224,12 +248,13 @@ class Handler(BaseHTTPRequestHandler):
                 if e.code!=404 and not (e.code==400 and not (self.store.root/"recordings"/ident).exists()):raise
                 items=[]
             return self.respond(200,[{"start":i["start"],"duration":i["duration"]} for i in items])
-        if action=="clip":
+        if action in ("clip", "playback"):
             query=url.parse_qs(parts.query);start=query["start"][0]
             when=dt.datetime.fromisoformat(start.replace("Z","+00:00"))
             if when.tzinfo is None:raise ValueError("Timezone required.")
             duration=float(query["duration"][0])
             if not 0<duration<=3600:raise ValueError("Choose up to one hour.")
+            if action == "playback" and duration > 60:raise ValueError("Playback requests are limited to 60 seconds.")
             upstream="/get?"+url.urlencode(dict(path=ident,start=start,duration=duration,format="mp4"));port=9996
         else:
             if suffix is None:return self.err(404,"Missing stream path.")
@@ -266,8 +291,8 @@ def make_server(directory,bind="127.0.0.1",port=7080):
     http.store=db;http.password_failures={};http.failures=[];http.auth_lock=threading.Lock();http.discovery_lock=threading.Lock()
     port=http.server_port
     http.hosts={f"127.0.0.1:{port}",f"localhost:{port}"}
-    http.assets={"/review":STATIC/"review-page.html","/":STATIC/"index.html","/platform.js":STATIC/"platform.js","/platform.css":STATIC/"platform.css",
-                 "/review.js":ROOT/"web/src/review.js","/review.css":ROOT/"web/src/style.css","/review.html":ROOT/"web/src/view.html","/workbench.webm":ROOT/"web/static/workbench.webm"}
+    http.assets={"/gridstack-all.js":STATIC/"vendor/gridstack/gridstack-all.js","/gridstack.min.css":STATIC/"vendor/gridstack/gridstack.min.css","/review":STATIC/"review-page.html","/":STATIC/"index.html","/platform.js":STATIC/"platform.js","/platform.css":STATIC/"platform.css",
+                 "/review.js":ROOT/"web/src/review.js","/suite-ui.js":STATIC/"suite-ui.js","/inter.css":STATIC/"inter.css","/theme.css":STATIC/"theme.css","/review.css":ROOT/"web/src/style.css","/review.html":ROOT/"web/src/view.html","/workbench.webm":ROOT/"web/static/workbench.webm"}
     def ready(ident):
         try:
             with media(db,9997,"/v3/paths/get/"+ident) as resp:

@@ -1,0 +1,109 @@
+<div class="twx-login-page">
+  <section class="twx-login-context" aria-label="TwynIX Stillframe">
+    <div class="brand-lockup">
+      <span class="brand-mark" aria-hidden="true">TX</span
+      ><strong>TwynIX</strong>
+    </div>
+    <div class="context-copy"><h1>Stillframe</h1></div>
+  </section>
+  <section class="twx-login-panel" aria-labelledby="authTitle">
+    <form
+      #form
+      id="sign"
+      class="twx-login-card"
+      (submit)="submit($event, form)"
+      novalidate
+    >
+      <div class="twx-login-card-header">
+        <h2 id="authTitle">
+          {{
+            state.mode() === "setup" ? "Create the platform owner" : "Sign in"
+          }}
+        </h2>
+      </div>
+      <div class="twx-login-fields">
+        <label class="twx-field"
+          ><span>Username</span>
+          <input
+            class="twx-input"
+            name="name"
+            autocomplete="username"
+            autocapitalize="none"
+            spellcheck="false"
+            required
+            maxlength="60"
+            [readOnly]="busy()"
+            [attr.aria-invalid]="usernameMissing()"
+            [attr.aria-describedby]="
+              usernameMissing() ? 'login-name-error' : null
+            "
+            (input)="usernameMissing.set(false)"
+          />
+        </label>
+        @if (usernameMissing()) {
+          <div class="field-error" id="login-name-error" role="alert">
+            Enter your username.
+          </div>
+        }
+        <label class="twx-field"
+          ><span>Password</span>
+          <input
+            class="twx-input"
+            type="password"
+            name="password"
+            [attr.autocomplete]="
+              state.mode() === 'setup' ? 'new-password' : 'current-password'
+            "
+            required
+            [readOnly]="busy()"
+            [attr.minlength]="state.mode() === 'setup' ? 10 : 1"
+            [attr.aria-invalid]="passwordInvalid()"
+            [attr.aria-describedby]="
+              passwordInvalid() ? 'login-password-error' : null
+            "
+            (input)="passwordInvalid.set(false)"
+          />
+        </label>
+        @if (passwordInvalid()) {
+          <div class="field-error" id="login-password-error" role="alert">
+            {{
+              state.mode() === "setup"
+                ? "Enter a password with at least 10 characters."
+                : "Enter your password."
+            }}
+          </div>
+        }
+      </div>
+      @if (error()) {
+        <div class="twx-login-error" role="alert">
+          <span aria-hidden="true">!</span>{{ error() }}
+        </div>
+      }
+      <button
+        type="submit"
+        class="primary twx-login-submit"
+        [disabled]="busy()"
+      >
+        <span>{{
+          state.mode() === "setup"
+            ? busy()
+              ? "Creating account…"
+              : "Create owner account"
+            : busy()
+              ? "Signing in…"
+              : "Sign in"
+        }}</span>
+        @if (!busy()) {
+          <span aria-hidden="true">→</span>
+        }
+      </button>
+      <a
+        class="connection-settings-link"
+        href="/review"
+        target="_blank"
+        rel="noopener"
+        >Try the recording demo</a
+      >
+    </form>
+  </section>
+</div>

@@ -1,0 +1,60 @@
+<h2 id="appearanceTitle">Appearance</h2>
+<h3>Display mode</h3>
+<div class="appearanceModes" role="group" aria-label="Display mode">
+  @for (mode of modes; track mode) {
+    <button
+      [attr.data-mode]="mode"
+      [attr.aria-pressed]="theme.mode() === mode"
+      (click)="setMode(mode)"
+    >
+      <span aria-hidden="true">{{ mode === "light" ? "☀" : "☾" }}</span>
+      {{ mode === "light" ? "Light" : "Dark" }}
+    </button>
+  }
+</div>
+<h3>Color palette</h3>
+<div class="appearancePresets" role="group" aria-label="Color themes">
+  @for (preset of presets; track preset.name) {
+    <button
+      [attr.aria-pressed]="selected(preset.colors)"
+      (click)="preview(preset.colors)"
+    >
+      <span
+        class="appearanceSwatch"
+        [style.background]="preset.colors[2]"
+        [style.border-color]="preset.colors[0]"
+      ></span
+      >{{ preset.name }}
+    </button>
+  }
+</div>
+<details>
+  <summary>Custom colors</summary>
+  <div class="appearanceColors">
+    @for (label of fields; track label; let i = $index) {
+      <label
+        >{{ label
+        }}<input
+          #color
+          type="color"
+          [value]="draft()[i]"
+          (input)="custom(i, color.value)"
+      /></label>
+    }
+  </div>
+</details>
+<p>Live preview · Save theme to keep changes</p>
+<div class="appearancePreview" [style.background]="draft()[2]">
+  <strong>{{ product() }}</strong
+  ><span
+    [style.border-color]="'color-mix(in srgb,' + draft()[0] + ' 35%,white)'"
+    >Viewer</span
+  ><b [style.background]="draft()[1]">Save</b>
+</div>
+<p role="alert">{{ error() }}</p>
+<footer>
+  <button data-close (click)="close()">Close</button
+  ><button data-save class="primary" [disabled]="!valid()" (click)="save()">
+    Save theme
+  </button>
+</footer>

@@ -1,0 +1,3 @@
+services:
+  stillframe:
+    command: ["-require-existing"]

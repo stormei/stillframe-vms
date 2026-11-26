@@ -1,0 +1,17 @@
+[Unit]
+Description=Stillframe local video recorder
+After=network-online.target
+RequiresMountsFor=/var/lib/stillframe
+
+[Service]
+User=stillframe
+Group=stillframe
+ExecStart=/usr/local/bin/stillframe -native-media -require-existing -data /var/lib/stillframe
+Restart=on-failure
+RestartSec=5
+UMask=0077
+Environment=PATH=/usr/local/bin:/usr/bin:/bin
+Environment=STILLFRAME_RAM=/run/stillframe-motion
+
+[Install]
+WantedBy=multi-user.target

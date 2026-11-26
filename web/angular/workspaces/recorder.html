@@ -1,0 +1,75 @@
+<p id="message" role="status" hidden></p>
+@if (login.mode()) {
+  <sf-login></sf-login>
+}
+<dialog
+  id="passwordDialog"
+  (close)="controls.actions()?.passwordClosed($event)"
+  aria-labelledby="passwordTitle"
+>
+  <form id="ownPassword" (submit)="controls.actions()?.savePassword($event)">
+    <h2 id="passwordTitle">Change password</h2>
+    <label
+      >Current password<input
+        name="current"
+        type="password"
+        required
+        autocomplete="current-password"
+    /></label>
+    <label
+      >New password<input
+        name="password"
+        type="password"
+        required
+        minlength="10"
+        maxlength="256"
+        autocomplete="new-password"
+    /></label>
+    <p>Changing your password signs you out on all devices.</p>
+    <p id="passwordStatus" role="status"></p>
+    <div class="toolbar">
+      <button class="primary">Change password</button
+      ><button
+        id="closePassword"
+        (click)="controls.actions()?.closePassword($event)"
+        type="button"
+      >
+        Cancel
+      </button>
+    </div>
+  </form>
+</dialog>
+<section id="watch" [hidden]="navigation.page() !== 'viewer'" viewer></section>
+<section
+  id="management"
+  [hidden]="navigation.page() !== 'administration'"
+  administration
+></section>
+<dialog
+  id="switchCameraDialog"
+  (cancel)="controls.actions()?.cancelSwitch($event)"
+  aria-labelledby="switchTitle"
+>
+  <h2 id="switchTitle">Unsaved changes</h2>
+  <p id="switchMessage"></p>
+  <div class="toolbar">
+    <button
+      id="keepCamera"
+      (click)="controls.actions()?.keepCamera($event)"
+      autofocus
+    >
+      Keep editing</button
+    ><button
+      id="discardCamera"
+      (click)="controls.actions()?.discardCamera($event)"
+    >
+      Discard changes</button
+    ><button
+      id="saveSwitchCamera"
+      (click)="controls.actions()?.saveSwitchCamera($event)"
+      class="primary"
+    >
+      Save and switch
+    </button>
+  </div>
+</dialog>

@@ -22,6 +22,13 @@ def required(value, limit):
         raise ValueError("Required field is empty or too long.")
     return value.strip()
 
+class AdministrativeAccessDenied(Exception):
+    pass
+
+
+ACCOUNT_ROLES = ("administrator", "operator", "viewer")
+CAMERA_RIGHTS = ("live", "playback", "export")
+
 MOTION_DEFAULTS = dict(pre=5, post=20, sensitivity=50, masks=[], preview=False, substream="")
 
 
@@ -72,6 +79,16 @@ class Store:
                 db.execute("ALTER TABLE users ADD COLUMN enabled INTEGER NOT NULL DEFAULT 1")
             if "revision" not in user_columns:
                 db.execute("ALTER TABLE users ADD COLUMN revision INTEGER NOT NULL DEFAULT 0")
+            if "permissions" not in user_columns:
+                db.execute("ALTER TABLE users ADD COLUMN permissions TEXT NOT NULL DEFAULT '{}'")
+                for row in db.execute("SELECT name,cameras FROM users").fetchall():
+                    legacy = {c: CAMERA_RIGHTS for c in json.loads(row["cameras"])}
+                    db.execute("UPDATE users SET permissions=? WHERE name=?", (json.dumps(legacy), row["name"]))
+            db.execute("CREATE TABLE IF NOT EXISTS access_groups(id TEXT PRIMARY KEY,name TEXT UNIQUE COLLATE NOCASE,"
+                       "permissions TEXT NOT NULL,enabled INTEGER NOT NULL,revision INTEGER NOT NULL)")
+            db.execute("CREATE TABLE IF NOT EXISTS memberships(name TEXT NOT NULL,group_id TEXT NOT NULL,"
+                       "PRIMARY KEY(name,group_id),FOREIGN KEY(name) REFERENCES users(name),"
+                       "FOREIGN KEY(group_id) REFERENCES access_groups(id))")
             if "stream_path" not in {r["name"] for r in db.execute("PRAGMA table_info(cameras)")}:
                 db.execute("ALTER TABLE cameras ADD COLUMN stream_path TEXT NOT NULL DEFAULT ''")
             columns = {r["name"] for r in db.execute("PRAGMA table_info(cameras)")}
@@ -88,6 +105,7 @@ class Store:
     @contextmanager
     def db(self):
         db = sqlite3.connect(self.path, timeout=10)
+        db.execute("PRAGMA foreign_keys=ON")
         db.row_factory = sqlite3.Row
         try:
             with db:
@@ -100,16 +118,88 @@ class Store:
 
     def accounts(self):
         with self.db() as db:
-            rows = db.execute("SELECT name,role,cameras,enabled,revision FROM users ORDER BY role,name")
-            return [{**dict(r), "enabled": bool(r["enabled"]), "cameras": json.loads(r["cameras"])} for r in rows]
+            db.execute("BEGIN")
+            members = {}
+            for m in db.execute("SELECT name,group_id FROM memberships ORDER BY group_id"):
+                members.setdefault(m["name"], []).append(m["group_id"])
+            rows = db.execute("SELECT name,role,cameras,enabled,revision,permissions FROM users ORDER BY role,name")
+            return [{**dict(r), "enabled": bool(r["enabled"]), "cameras": json.loads(r["cameras"]),
+                     "permissions": json.loads(r["permissions"]), "groups": members.get(r["name"], [])} for r in rows]
 
     @staticmethod
-    def grants(db, cameras):
-        if not isinstance(cameras, list) or any(not isinstance(c, str) for c in cameras):
-            raise ValueError("Select cameras from the inventory.")
-        if set(cameras) - {row[0] for row in db.execute("SELECT id FROM cameras")}:
+    def checked_permissions(db, values):
+        if not isinstance(values, dict):
+            raise ValueError("Expected camera permissions.")
+        if values.keys() - {r[0] for r in db.execute("SELECT id FROM cameras")}:
             raise ValueError("Unknown camera.")
-        return json.dumps(sorted(set(cameras)))
+        grants = {}
+        for camera, rights in values.items():
+            if not isinstance(rights, list) or any(r not in CAMERA_RIGHTS for r in rights):
+                raise ValueError("Unknown camera permission.")
+            if rights:
+                grants[camera] = [r for r in CAMERA_RIGHTS if r in rights or (r == "playback" and "export" in rights)]
+        return grants
+
+    @classmethod
+    def user_access(cls, db, data, role):
+        if "permissions" in data:
+            if "cameras" in data:
+                raise ValueError("Use one camera permission format.")
+            values = data["permissions"]
+        else:
+            cameras = data.get("cameras", [] if role == "administrator" else None)
+            if not isinstance(cameras, list) or any(not isinstance(c, str) for c in cameras):
+                raise ValueError("Select cameras from the inventory.")
+            values = {c: list(CAMERA_RIGHTS) for c in cameras}
+        grants = cls.checked_permissions(db, values)
+        groups = data.get("groups", [])
+        if not isinstance(groups, list) or any(not isinstance(g, str) for g in groups):
+            raise ValueError("Select groups from the list.")
+        if set(groups) - {r[0] for r in db.execute("SELECT id FROM access_groups")}:
+            raise ValueError("Unknown group.")
+        if role == "administrator" and (groups or grants):
+            raise ValueError("Administrators have full access. Remove scoped grants and groups.")
+        # Older binaries can safely honor only full direct grants.
+        legacy = [c for c, rights in grants.items() if set(rights) == set(CAMERA_RIGHTS)]
+        return json.dumps(legacy), json.dumps(grants), sorted(set(groups))
+
+    def groups(self):
+        with self.db() as db:
+            return [{**dict(r), "enabled": bool(r["enabled"]), "permissions": json.loads(r["permissions"])}
+                    for r in db.execute("SELECT * FROM access_groups ORDER BY name")]
+
+    @staticmethod
+    def check_admin_session(db, token):
+        digest = hashlib.sha256(token.encode()).hexdigest()
+        row = db.execute("SELECT u.role FROM sessions s JOIN users u ON u.name=s.name "
+                         "WHERE s.token=? AND s.expires>? AND u.enabled=1", (digest, time.time())).fetchone()
+        if not row or row["role"] not in ("owner", "administrator"):
+            raise AdministrativeAccessDenied("Administrator access required.")
+
+    def save_group(self, data, actor_token):
+        name = required(data.get("name"), 60)
+        enabled = data.get("enabled")
+        if type(enabled) is not bool:
+            raise ValueError("Select a group status.")
+        with self.db() as db:
+            db.execute("BEGIN IMMEDIATE")
+            self.check_admin_session(db, actor_token)
+            grants = json.dumps(self.checked_permissions(db, data.get("permissions")))
+            try:
+                if "id" not in data:
+                    ident = secrets.token_hex(8)
+                    db.execute("INSERT INTO access_groups VALUES (?,?,?,?,0)", (ident, name, grants, enabled))
+                else:
+                    ident = required(data["id"], 16)
+                    if type(data.get("revision")) is not int:
+                        raise ValueError("Missing group revision.")
+                    result = db.execute("UPDATE access_groups SET name=?,permissions=?,enabled=?,revision=revision+1 "
+                                        "WHERE id=? AND revision=?", (name, grants, enabled, ident, data["revision"]))
+                    if not result.rowcount:
+                        return None
+            except sqlite3.IntegrityError:
+                raise ValueError("That group name is already in use.")
+            return ident
 
     @staticmethod
     def credentials(password):
@@ -118,8 +208,10 @@ class Store:
         salt = secrets.token_bytes(16)
         return salt, password_hash(password, salt)
 
-    def create_user(self, name, password, role, cameras):
+    def create_user(self, name, password, role, cameras, access=None, actor_token=None):
         name = required(name, 60)
+        if role not in (*ACCOUNT_ROLES, "owner"):
+            raise ValueError("Choose a valid account role.")
         if role == "owner" and self.users_exist():
             raise ValueError("Setup already completed.")
         salt, digest = self.credentials(password)
@@ -127,14 +219,21 @@ class Store:
             db.execute("BEGIN IMMEDIATE")
             if role == "owner" and db.execute("SELECT 1 FROM users LIMIT 1").fetchone():
                 raise ValueError("Setup already completed.")
-            grants = self.grants(db, cameras)
+            if actor_token is not None:
+                self.check_admin_session(db, actor_token)
+            data = access if access is not None else {"cameras": cameras}
+            enabled = data.get("enabled", True)
+            if type(enabled) is not bool:
+                raise ValueError("Select an account status.")
+            legacy, grants, groups = self.user_access(db, data, role)
             try:
-                db.execute("INSERT INTO users(name,salt,digest,role,cameras) VALUES (?,?,?,?,?)",
-                           (name, salt, digest, role, grants))
+                db.execute("INSERT INTO users(name,salt,digest,role,cameras,permissions,enabled) VALUES (?,?,?,?,?,?,?)",
+                           (name, salt, digest, role, legacy, grants, enabled))
             except sqlite3.IntegrityError:
                 raise ValueError("That username is already in use.")
+            db.executemany("INSERT INTO memberships VALUES (?,?)", [(name, g) for g in groups])
 
-    def update_viewer(self, data):
+    def update_account(self, data, actor_token):
         name = required(data.get("name"), 60)
         enabled, revision = data.get("enabled"), data.get("revision")
         if type(enabled) is not bool or type(revision) is not int:
@@ -142,15 +241,31 @@ class Store:
         credentials = self.credentials(data["password"]) if "password" in data else None
         with self.db() as db:
             db.execute("BEGIN IMMEDIATE")
-            grants = self.grants(db, data.get("cameras"))
-            updated = db.execute("UPDATE users SET enabled=?,cameras=?,revision=revision+1 "
-                                 "WHERE name=? AND role='viewer' AND revision=?",
-                                 (enabled, grants, name, revision))
+            self.check_admin_session(db, actor_token)
+            target = db.execute("SELECT role FROM users WHERE name=?", (name,)).fetchone()
+            if not target or target["role"] == "owner":
+                return False
+            role = data.get("role", target["role"])
+            if role not in ACCOUNT_ROLES:
+                raise ValueError("Choose Administrator, Operator or Viewer.")
+            if "role" not in data and target["role"] != "viewer":
+                raise ValueError("Reload the account editor to manage this role.")
+            if "permissions" not in data:
+                old = db.execute("SELECT permissions FROM users WHERE name=?", (name,)).fetchone()
+                if old and (any(set(v) != set(CAMERA_RIGHTS) for v in json.loads(old[0]).values())
+                            or db.execute("SELECT 1 FROM memberships WHERE name=?", (name,)).fetchone()):
+                    raise ValueError("Reload the updated account editor to manage this viewer.")
+            legacy, grants, groups = self.user_access(db, data, role)
+            updated = db.execute("UPDATE users SET enabled=?,cameras=?,permissions=?,role=?,revision=revision+1 "
+                                 "WHERE name=? AND revision=?",
+                                 (enabled, legacy, grants, role, name, revision))
             if updated.rowcount != 1:
                 return False
+            db.execute("DELETE FROM memberships WHERE name=?", (name,))
+            db.executemany("INSERT INTO memberships VALUES (?,?)", [(name, g) for g in groups])
             if credentials:
                 db.execute("UPDATE users SET salt=?,digest=? WHERE name=?", (*credentials, name))
-            if credentials or not enabled:
+            if credentials or not enabled or role != target["role"]:
                 db.execute("DELETE FROM sessions WHERE name=?", (name,))
             return True
 
@@ -189,8 +304,16 @@ class Store:
 
     def session(self, token):
         with self.db() as db:
-            row=db.execute("SELECT u.name,u.role,u.cameras FROM users u JOIN sessions s ON s.name=u.name WHERE u.enabled=1 AND token=? AND expires>?",(hashlib.sha256(token.encode()).hexdigest(),time.time())).fetchone()
-            return dict(row) if row else None
+            db.execute("BEGIN")
+            row=db.execute("SELECT u.name,u.role,u.cameras,u.permissions FROM users u JOIN sessions s ON s.name=u.name WHERE u.enabled=1 AND token=? AND expires>?",(hashlib.sha256(token.encode()).hexdigest(),time.time())).fetchone()
+            if not row:
+                return None
+            effective = json.loads(row["permissions"])
+            for group in db.execute("SELECT g.permissions FROM access_groups g JOIN memberships m ON g.id=m.group_id "
+                                    "WHERE m.name=? AND g.enabled=1", (row["name"],)):
+                for camera, rights in json.loads(group[0]).items():
+                    effective[camera] = sorted(set(effective.get(camera, [])) | set(rights))
+            return {**dict(row), "permissions": effective}
 
     def cameras(self):
         with self.db() as db: return [dict(r) for r in db.execute("SELECT * FROM cameras ORDER BY name,id")]

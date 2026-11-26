@@ -1,0 +1,9 @@
+{
+  "compilerOptions": {
+    "strict": true, "noImplicitOverride": true, "skipLibCheck": true,
+    "target": "ES2022", "module": "ESNext", "moduleResolution": "bundler",
+    "experimentalDecorators": true, "outDir": ".compiled", "rootDir": "."
+  },
+  "angularCompilerOptions": {"strictTemplates": true, "strictInjectionParameters": true},
+  "files": ["main.ts"]
+}

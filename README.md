@@ -1,12 +1,14 @@
 # Stillframe
 
+Stillframe is a standalone Go recorder with an embedded browser UI, local accounts and camera-scoped access. MediaMTX handles streaming and recording. FFmpeg handles local motion detection.
+
 Start the camera management platform with **Start-Stillframe.command** or Docker Compose. See [platform setup and operation](README-platform.md).
 
 ## Offline recording preview
 Open **Stillframe.html** in a current desktop browser. The footage and application are embedded. No installer, account, network or server is required. Open the bundled workshop reference at 00:15 and click **Find a change**. Review the before and after images and play the lead-in. Drag the region in the picture or edit its coordinates. Open a local MP4 or WebM from Viewer or Administration to review your own footage.
 
-## Scope
-This is the recording-review milestone. Administration manages playback lead-in and local files for the current browser session. Media decoding and analysis run locally in the browser in both editions. Search samples a maximum of approximately 481 frames and checks for three successive matching samples preceded by three different samples. Wider intervals reduce time resolution and may miss short events. Exact confidence calibration, a server FFmpeg worker, authenticated camera administration, RTSP ingest, recording, SQLite retention and clip export are later work. This preview accepts local files meeting browser codec support. Personal footage stays on the device. Nothing is uploaded.
+## Offline preview scope
+This section describes the single-file recording-review demo. Administration manages playback lead-in and local files for the current browser session. Media decoding and analysis run locally in the browser in both editions. Search samples a maximum of approximately 481 frames and checks for three successive matching samples preceded by three different samples. Wider intervals reduce time resolution and may miss short events. The full recorder supplies authenticated camera administration, RTSP ingest, recording and clip export. This preview accepts local files meeting browser codec support. Personal footage stays on the device. Nothing is uploaded.
 
 ## Original test fixture
 The procedural workshop scene has a blue case present from 10 through just before 20 seconds. Short foreground obstructions pass at 3.6 and 16 seconds. Use a reference at 15 seconds for arrival and 25 seconds for removal. The wall above the bench is an unchanged-area negative control. Recreate the WebM with tools/fixture.py using Pillow and an FFmpeg binary with the MJPEG decoder and VP9 encoder. Rebuild the HTML after changing the fixture.

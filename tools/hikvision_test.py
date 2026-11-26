@@ -95,12 +95,12 @@ def verify_decode(source, timeout=30):
 def build_view(directory, live):
     src = ROOT / "web/src"
     view = (src / "view.html").read_text()
-    view = view.replace('<nav aria-label="Workspace">', '<nav aria-label="Workspace"><a class="liveLink" target="_blank" rel="noopener" href="'+live+'">Live camera ↗</a>')
-    style = (src / "style.css").read_text() + ".liveLink{align-self:center;color:white;text-decoration:none}"
+    view = view.replace('<nav id="workspaceNav" aria-label="Workspace">', '<nav id="workspaceNav" aria-label="Workspace"><a class="liveLink" target="_blank" rel="noopener" href="'+live+'">Live camera ↗</a>')
+    style = (ROOT / "web/static/platform/inter.css").read_text() + (src / "style.css").read_text() + (ROOT / "web/static/platform/theme.css").read_text() + ".liveLink{align-self:center;color:white;text-decoration:none}"
     controller = (src / "review.js").read_text()
     source = {"name": "Hikvision · test capture", "url": "./capture.mp4", "demo": False}
-    page = ('<!doctype html><html lang="en"><meta charset="utf-8"><title>Stillframe · Hikvision</title>'
-            + '<style>'+style+'</style><body>'+view+'<script type="module">'+controller
+    page = ('<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Stillframe · Hikvision</title>'
+            + '<script>'+(ROOT/'web/static/platform/suite-ui.js').read_text()+'</script><style>'+style+'</style><body>'+view+'<script type="module">'+controller
             +'\nmountReview(null,'+json.dumps(source)+');</script></body></html>')
     (directory / "index.html").write_text(page)
 

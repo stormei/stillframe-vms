@@ -1,0 +1,72 @@
+<nav class="toolbar" aria-label="Administration sections">
+  <button
+    id="cameraTab"
+    (click)="controls.actions()?.cameraTab($event)"
+    [attr.aria-pressed]="navigation.section() === 'cameras'"
+  >
+    <svg class="commandIcon" aria-hidden="true" focusable="false">
+      <use href="#icon-video"></use></svg
+    >Cameras</button
+  ><button
+    id="dashboardTab"
+    (click)="controls.actions()?.dashboardTab($event)"
+    [attr.aria-pressed]="navigation.section() === 'dashboards'"
+    [hidden]="!controls.session()?.dashboardDesigner || !controls.admin()"
+  >
+    Views</button
+  ><button
+    id="storageTab"
+    [hidden]="!controls.session()?.systemHealth"
+    (click)="controls.actions()?.storageTab($event)"
+    [attr.aria-pressed]="navigation.section() === 'system'"
+  >
+    <svg class="commandIcon" aria-hidden="true" focusable="false">
+      <use href="#icon-heart-pulse"></use></svg
+    >Logs</button
+  ><button
+    id="usersTab"
+    (click)="controls.actions()?.usersTab($event)"
+    [attr.aria-pressed]="navigation.section() === 'users'"
+  >
+    <svg class="commandIcon" aria-hidden="true" focusable="false">
+      <use href="#icon-users"></use></svg
+    >Users and groups
+  </button>
+</nav>
+<section
+  id="dashboardEditor"
+  [hidden]="navigation.section() !== 'dashboards'"
+  aria-labelledby="dashboardHeading"
+  dashboard
+></section>
+<section
+  id="systemPage"
+  sfHealth
+  [hidden]="navigation.section() !== 'system'"
+  class="panel"
+></section>
+<div id="cameraAdmin" [hidden]="navigation.section() !== 'cameras'">
+  <div class="pageHead">
+    <h1>Cameras</h1>
+    <button class="primary" id="add" (click)="controls.actions()?.add($event)">
+      <svg class="commandIcon" aria-hidden="true" focusable="false">
+        <use href="#icon-plus"></use></svg
+      >Add camera
+    </button>
+  </div>
+  <div class="adminGrid">
+    <aside class="panel cameraList" aria-label="Configured cameras">
+      <h2 class="listTitle">Camera directory</h2>
+      <div id="inventory" sfDirectory [administration]="true"></div>
+    </aside>
+    <div>
+      <form cameraEditor class="panel" id="edit" hidden></form>
+    </div>
+  </div>
+  <details cameraDiscovery class="panel"></details>
+</div>
+<section
+  accountsEditor
+  id="userAdmin"
+  [hidden]="navigation.section() !== 'users'"
+></section>

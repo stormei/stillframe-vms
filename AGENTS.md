@@ -6,7 +6,7 @@ This workspace uses the engineering guidelines from [stormei/project-boilerplate
 
 This directory is the sole development root. Edit, build and test Stillframe here. Read the [platform guide](README-platform.md) and the frontend design contract below before changing the relevant components.
 
-The recorder uses Python, SQLite and MediaMTX. The running frontend is served from `web/static/platform/`. The Go and SvelteKit preview has separate entry points. Trace the requested behavior from its actual entry point before choosing files or dependencies.
+The recorder entry point is `cmd/stillframe`. It uses Go, SQLite, MediaMTX and FFmpeg. Run `go test ./...` for recorder changes. The running frontend is served from `web/static/platform/`. The Go and static recording-review previews share the Angular components in web/angular/. Trace the requested behavior from its actual entry point before choosing files or dependencies.
 
 ## Design and implementation
 
@@ -26,7 +26,7 @@ The recorder uses Python, SQLite and MediaMTX. The running frontend is served fr
 
 # Stillframe frontend design
 
-Use Factory Intelligence as the visual and navigation reference for Stillframe. TwynIX HMI demonstrates how the same system applies to a desktop workbench. Follow this contract for Viewer, Administration, the offline demo and the Hikvision test viewer. Keep Stillframe’s own name, camera terminology and SvelteKit architecture.
+Use Factory Intelligence as the visual and navigation reference for Stillframe. TwynIX HMI demonstrates how the same system applies to a desktop workbench. Follow this contract for Viewer, Administration, the offline demo and the Hikvision test viewer. Keep Stillframe’s own name, camera terminology and Angular architecture.
 
 ## Design references
 
@@ -38,6 +38,8 @@ Paths below are relative to the named reference repositories. They are design-ti
 | TwynIX HMI (local checkout named `twynix HMI editor`) | `docs/ux-foundation.md` for contextual tools, inspectors, feedback and focus handling. `apps/editor/src/styles/tokens.css` for the framework-independent CSS token contract. |
 
 ## Shared appearance
+
+Treat Stillframe as a TwynIX suite product. For new screens, match the corresponding Factory Intelligence navigation, form, selection, feedback and keyboard interactions. Reuse the local suite shell and semantic styles across recorder and review entry points. Keep camera-specific language and controls where the operator task differs.
 
 - Use the shared `--tx-*` semantic token names for chrome, typography, space, borders, focus, controls and state. Maintain the applicable values in a local shared stylesheet as UI work proceeds. The reference light theme uses a 64 px navy header (`--tx-surface-header`, #072746), orange active-navigation marker (`--tx-navigation-accent`, #e96032), blue actions (`--tx-color-primary`, #007cbb), and a neutral workspace (`--tx-app-background`, #f3f6fa).
 - Use Inter with a system fallback, compact labelled controls, thin dividers, small radii and the reference icon conventions. Standard and compact controls use the 38 px and 28 px height tokens. Keep fonts and icons available offline.

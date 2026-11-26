@@ -1,0 +1,75 @@
+<header class="suiteHeader" suite="TwynIX" product="Stillframe">
+  <nav id="workspaceNav" aria-label="Workspace">
+    <button
+      id="viewer"
+      (click)="controls.actions()?.viewCameras($event)"
+      [hidden]="!controls.user()"
+      [attr.aria-current]="navigation.page() === 'viewer' ? 'page' : 'false'"
+    >
+      <svg class="commandIcon" aria-hidden="true" focusable="false">
+        <use href="#icon-display"></use></svg
+      >Viewer</button
+    ><button
+      id="admin"
+      (click)="controls.actions()?.administration($event)"
+      [hidden]="!controls.admin()"
+      [attr.aria-current]="
+        navigation.page() === 'administration' ? 'page' : 'false'
+      "
+    >
+      <svg class="commandIcon" aria-hidden="true" focusable="false">
+        <use href="#icon-gear"></use></svg
+      >Administration
+    </button>
+  </nav>
+  <details class="accountMenu" id="accountMenu" [hidden]="!controls.user()">
+    <summary
+      id="identity"
+      [attr.aria-label]="
+        controls.user()
+          ? 'Account menu: ' +
+            controls.user()?.name +
+            ', ' +
+            controls.roleName()
+          : 'Account menu'
+      "
+      [title]="
+        controls.user()
+          ? controls.user()?.name + ' · ' + controls.roleName()
+          : ''
+      "
+    >
+      <svg class="accountIcon" aria-hidden="true" viewBox="0 0 640 512">
+        <use href="#icon-users" /></svg
+      ><span class="accountCopy"
+        ><strong id="accountName">{{ controls.user()?.name }}</strong
+        ><small id="accountRole">{{ controls.roleName() }}</small></span
+      ><span class="accountChevron" aria-hidden="true">⌄</span>
+    </summary>
+    <div>
+      <button
+        id="appearanceSettings"
+        [hidden]="!controls.admin()"
+        (click)="controls.actions()?.appearanceSettings($event)"
+      >
+        App settings</button
+      ><button
+        id="switchTheme"
+        (click)="controls.actions()?.switchTheme($event)"
+      >
+        Switch to dark theme</button
+      ><button
+        id="changePassword"
+        (click)="controls.actions()?.changePassword($event)"
+      >
+        Change password</button
+      ><button
+        id="logout"
+        (click)="controls.actions()?.logout($event)"
+        [hidden]="!controls.user()"
+      >
+        Sign out
+      </button>
+    </div>
+  </details>
+</header>

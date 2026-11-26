@@ -1,8 +1,17 @@
-<!doctype html><html lang="en"><meta charset="utf-8"><title>Stillframe · Recording review</title><link rel="stylesheet" href="/review.css"><body><div id="reviewRoot"></div><script type="module">
-import {mountReview} from '/review.js';
+<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><link rel="stylesheet" href="/inter.css"><script src="/suite-ui.js"></script><title>Stillframe · Recording review</title><link rel="stylesheet" href="/review.css"><link rel="stylesheet" href="/theme.css"><body><div id="reviewRoot"><p role="status">Opening recording review…</p></div><script type="module">
+const root = document.getElementById('reviewRoot');
+try {
+const {mountReview} = await import('/review.js');
 const q=new URLSearchParams(location.search);
 const src=q.get('source');
-const recording=src && /^\/api\/cameras\/[0-9a-f]{16}\/clip\?/.test(src);
-document.getElementById('reviewRoot').innerHTML=await (await fetch('/review.html')).text();
+const recording=src && /^\/api\/cameras\/[0-9a-f]{16}\/(?:clip|playback)\?/.test(src);
+const response = await fetch('/review.html');
+if (!response.ok) throw Error('Review layout unavailable');
+root.innerHTML = await response.text();
 mountReview('/workbench.webm',recording?{name:q.get('name')||'Recorded footage',url:src,demo:false}:undefined);
+ } catch (error) {
+  console.error(error);
+  root.innerHTML = '<p role="alert">Recording review could not open.</p><button type="button">Retry</button>';
+  root.querySelector('button').onclick = () => location.reload();
+}
 </script></body></html>

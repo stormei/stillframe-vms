@@ -14,3 +14,5 @@ mediamtx.tmp
 recordings/
 hikvision-test-result.json
 generated_images/
+
+web/angular/.compiled/

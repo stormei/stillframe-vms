@@ -1,0 +1,216 @@
+<span id="cameraDirty" [hidden]="!directory.dirty()">Unsaved changes</span>
+<h2 id="formTitle">{{ heading }}</h2>
+<div cameraStatus id="adminStatus" [hidden]="!id" class="statusLine"></div>
+<div id="cameraLinks" [hidden]="!id" class="toolbar">
+  <button
+    id="viewSelected"
+    (click)="controls.actions()?.viewSelected($event)"
+    type="button"
+  >
+    View live</button
+  ><button
+    id="recordSelected"
+    (click)="controls.actions()?.recordSelected($event)"
+    type="button"
+  >
+    Recordings
+  </button>
+</div>
+<label>Camera name<input name="name" required maxlength="80" /></label>
+<details #connection id="connection">
+  <summary>Connection settings</summary>
+  <div class="pair">
+    <label
+      >LAN address<input
+        name="host"
+        required
+        placeholder="192.168.1.64" /></label
+    ><label
+      >RTSP port<input
+        type="number"
+        name="port"
+        min="1"
+        max="65535"
+        required
+        value="554"
+    /></label>
+  </div>
+  <label
+    >Stream preset<select
+      #presetField
+      id="streamPreset"
+      (change)="preset(presetField.value)"
+    >
+      <option value="">Manual</option>
+      <option value="hik">Hikvision</option>
+      <option value="dlink">D-Link DCS-4605EV</option>
+    </select></label
+  ><label
+    >Custom RTSP path (optional)<input
+      name="stream_path"
+      placeholder="/live/video1" /></label
+  ><label
+    >Hikvision stream channel<input name="channel" required value="101"
+  /></label>
+  <div class="pair">
+    <label
+      >Camera username<input
+        name="username"
+        required
+        autocomplete="off" /></label
+    ><label
+      >Camera password<input
+        name="password"
+        type="password"
+        [required]="!id"
+        [placeholder]="id ? 'Leave blank to keep saved password' : ''"
+        autocomplete="new-password"
+    /></label>
+  </div>
+  <div class="toolbar">
+    <button
+      type="button"
+      id="test"
+      [disabled]="!id || testing()"
+      (click)="test()"
+    >
+      Test saved connection
+    </button>
+  </div>
+  <p id="testResult" role="status">{{ testStatus() }}</p>
+  <button id="commission" [disabled]="!id" (click)="verify()" type="button">
+    Verify saved streams
+  </button>
+  <div id="checks">
+    {{ commissioning() }}
+    @for (c of checks(); track $index) {
+      <p>{{ c.name }} · {{ c.state }} · {{ c.detail }}</p>
+    }
+    @for (profile of profiles(); track profile) {
+      <button type="button" (click)="useProfile(profile)">
+        Use {{ profile }}
+      </button>
+    }
+  </div>
+  <button
+    type="button"
+    id="commissionClip"
+    [disabled]="!id || recording()"
+    (click)="record()"
+  >
+    Record 5 s test clip</button
+  ><small>Temporary preview. Discarded when you leave this camera.</small>
+  <div id="commissionPreview">
+    @if (clip(); as url) {
+      <video
+        controls
+        [src]="url"
+        aria-label="Temporary commissioning clip"
+      ></video>
+    }
+  </div>
+</details>
+<fieldset class="modes">
+  <legend>Recording mode</legend>
+  <label
+    ><input type="radio" name="policy" value="off" checked /><span
+      >Off</span
+    ></label
+  ><label
+    ><input type="radio" name="policy" value="continuous" /><span
+      >Continuous</span
+    ></label
+  ><label id="motionChoice" [hidden]="!supportsMotion()"
+    ><input type="radio" name="policy" value="motion" /><span
+      >Motion</span
+    ></label
+  >
+</fieldset>
+<p id="upgradeNotice" [hidden]="supportsMotion()">
+  Restart the Stillframe application to load motion recording controls.
+</p>
+<label
+  class="check"
+  id="previewSetting"
+  [hidden]="!supportsMotion() || mode() !== 'continuous'"
+  ><input type="checkbox" name="eventPreview" />Preview motion events</label
+>
+<details id="motionOptions" [hidden]="!supportsMotion()">
+  <summary>Motion detection settings</summary>
+  <div id="motionFields" [hidden]="mode() === 'off'">
+    <div class="pair">
+      <label
+        >Pre-roll (seconds)<input
+          type="number"
+          name="pre"
+          min="0"
+          max="30"
+          required
+          value="5" /></label
+      ><label
+        >Post-roll (seconds)<input
+          type="number"
+          name="post"
+          min="1"
+          max="120"
+          required
+          value="20"
+      /></label>
+    </div>
+    <label
+      >Local sensitivity (1–100)<input
+        type="number"
+        name="sensitivity"
+        min="1"
+        max="100"
+        required
+        value="50"
+    /></label>
+    <label
+      >Low-resolution RTSP path (optional)<input
+        name="substream"
+        placeholder="/Streaming/Channels/102"
+    /></label>
+    <sf-motion-mask></sf-motion-mask>
+  </div>
+  <div class="toolbar">
+    <button
+      id="testDetector"
+      (click)="health().test()"
+      [hidden]="!supportsMotion()"
+      [disabled]="!id"
+      type="button"
+    >
+      Test saved detector
+    </button>
+  </div>
+  <p id="detectorResult" role="status">
+    {{ health().result() }}
+    @if (health().interval() !== null) {
+      <button type="button" (click)="health().open()">
+        Review recorded interval
+      </button>
+    }
+  </p>
+</details>
+<label
+  >Retention in days<input
+    name="days"
+    type="number"
+    min="1"
+    max="90"
+    required
+    value="1"
+/></label>
+<div class="toolbar">
+  <button class="primary" id="saveCamera" [disabled]="saving()">
+    {{ retry() ? "Retry save" : id ? "Save changes" : "Add camera" }}</button
+  ><button
+    type="button"
+    id="cancelEdit"
+    (click)="controls.actions()?.cancelEdit($event)"
+  >
+    Cancel
+  </button>
+</div>
+<p id="saveStatus" role="status">{{ status() }}</p>

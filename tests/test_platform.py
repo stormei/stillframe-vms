@@ -130,7 +130,7 @@ class PlatformTests(TestCase):
         self.assertEqual(self.call("/api/users")[0], 401)
         accounts = json.loads(self.call("/api/users", cookie=admin)[1])
         viewer = next(a for a in accounts if a["role"] == "viewer")
-        self.assertEqual(set(viewer), {"role", "name", "enabled", "cameras", "revision"})
+        self.assertEqual(set(viewer), {"role", "name", "enabled", "cameras", "revision", "permissions", "groups"})
         path = "/api/users/update"
         edit = dict(name=viewer["name"], revision=0, enabled=True, cameras=[])
         self.assertEqual(self.call(path, dict(edit, name="owner", enabled=False), admin)[0], 409)
@@ -157,6 +157,95 @@ class PlatformTests(TestCase):
         self.assertEqual(self.call("/api/login", original)[0], 200)
 
 
+    def test_group_access_and_immediate_revocation(self):
+        camera = self.ident
+        owner = self.cookie
+        def group(name, rights):
+            body = dict(name=name, permissions={camera: rights}, enabled=True)
+            code, response, _ = self.call("/api/groups", body, owner)
+            self.assertEqual(code, 200)
+            return dict(body, id=json.loads(response)["id"], revision=0)
+        live = group("Operators", ["live"])
+        playback = group("Investigators", ["playback"])
+        login = dict(name="shift", password="fixture-viewer-12")
+        membership = [live["id"], playback["id"]]
+        create = dict(login, groups=membership, permissions={})
+        self.assertEqual(self.call("/api/viewers", create, owner)[0], 201)
+        _, _, viewer = self.call("/api/login", login)
+        def rights():
+            return json.loads(self.call("/api/cameras", cookie=viewer)[1])
+        self.assertEqual(set(rights()[0]["permissions"]), {"live", "playback"})
+        self.assertEqual(self.call("/api/groups", cookie=viewer)[0], 403)
+        self.assertEqual(self.call("/api/groups", live, viewer)[0], 403)
+        prefix = "/api/cameras/" + camera + "/"
+        query = "?start=2026-11-22T09:00:00Z&duration=30"
+        with patch("server.media", return_value=Reply(b"fixture")):
+            self.assertEqual(self.call(prefix+"playback"+query, cookie=viewer)[0], 200)
+        self.assertEqual(self.call(prefix+"clip"+query, cookie=viewer)[0], 403)
+        self.assertEqual(self.call("/api/groups", dict(live, enabled=False), owner)[0], 200)
+        self.assertEqual(self.call("/api/groups", live, owner)[0], 409)
+        for path in ["snapshot", "live/index.m3u8", "status"]:
+            self.assertEqual(self.call(prefix+path, cookie=viewer)[0], 403)
+        self.assertEqual(self.call(prefix+"motion-history", cookie=viewer)[0], 200)
+        edit = dict(name="shift", permissions={camera: ["live"]}, groups=[], enabled=True, revision=0)
+        self.assertEqual(self.call("/api/users/update", dict(edit, groups=["missing"]), owner)[0], 400)
+        self.assertEqual(self.call("/api/users/update", dict(edit, permissions={camera:["owner"]}), owner)[0], 400)
+        self.assertEqual(self.call("/api/users/update", edit, owner)[0], 200)
+        for path in ["recordings", "motion-history", "playback"+query, "clip"+query]:
+            self.assertEqual(self.call(prefix+path, cookie=viewer)[0], 403)
+        self.assertEqual(self.call("/api/users/update", dict(edit, revision=1, permissions={camera:["export"]}), owner)[0], 200)
+        self.assertEqual(set(rights()[0]["permissions"]), {"playback", "export"})
+        with patch("server.media", return_value=Reply(b"fixture")):
+            self.assertEqual(self.call(prefix+"clip"+query, cookie=viewer)[0], 200)
+        self.assertEqual(self.call("/api/users/update", dict(edit, revision=2, permissions={}), owner)[0], 200)
+        self.assertEqual(rights(), [])
+        self.assertEqual(self.call(prefix+"clip"+query, cookie=viewer)[0], 404)
+
+    def test_administrator_operator_viewer_roles(self):
+        def account(name, role, cookie, grants=None):
+            data = dict(name=name, role=role, password="role-fixture-password", permissions=grants or {}, groups=[])
+            return self.call("/api/users", data, cookie)[0]
+        def login(name):
+            code, _, token = self.call("/api/login", dict(name=name, password="role-fixture-password"))
+            self.assertEqual(code, 200)
+            return token
+        self.assertEqual(account("second", "administrator", self.cookie), 201)
+        admin = login("second")
+        self.assertEqual(json.loads(self.call("/api/cameras", cookie=admin)[1])[0]["id"], self.ident)
+        self.assertEqual(self.call("/api/groups", dict(name="Shift", permissions={}, enabled=True), admin)[0], 200)
+        self.assertEqual(self.call("/api/cameras", dict(self.form, id=self.ident), admin)[0], 200)
+        disabled = dict(name="inactive", password="role-fixture-password", role="administrator", enabled=False)
+        self.assertEqual(self.call("/api/users", disabled, admin)[0], 201)
+        self.assertEqual(self.call("/api/login", disabled)[0], 401)
+        self.assertEqual(account("hidden-grant", "administrator", admin, {self.ident:["live"]}), 400)
+        self.assertEqual(account("third", "administrator", admin), 201)
+        self.assertEqual(account("invalid", "owner", admin), 400)
+        self.assertEqual(account("tech", "operator", admin, {self.ident:["live"]}), 201)
+        self.assertEqual(account("watch", "viewer", admin, {self.ident:["live"]}), 201)
+        operator, viewer = login("tech"), login("watch")
+        for token in (operator, viewer):
+            self.assertEqual(account("escalated", "administrator", token), 403)
+            self.assertEqual(self.call("/api/cameras", self.form, token)[0], 403)
+            self.assertEqual(self.call("/api/groups", cookie=token)[0], 403)
+            self.assertEqual(self.call(f"/api/cameras/{self.ident}/clip", cookie=token)[0], 403)
+        with patch("server.camera_snapshot", return_value=b"fixture"), patch("server.create_connection"):
+            self.assertEqual(self.call(f"/api/cameras/{self.ident}/test", {}, operator)[0], 200)
+            self.assertEqual(self.call(f"/api/cameras/{self.ident}/test", {}, viewer)[0], 403)
+            self.assertEqual(self.call("/api/cameras/0000000000000000/test", {}, operator)[0], 404)
+        edit = dict(name="second", role="viewer", revision=0, enabled=True, groups=[], permissions={})
+        self.assertEqual(self.call("/api/users/update", dict(edit, name=" second "), admin)[0], 403)
+        self.assertEqual(self.call("/api/users/update", dict(edit, name="owner"), admin)[0], 409)
+        # Demote the actor between the request check and the account creation transaction.
+        original = self.http.store.credentials
+        def demote_before_write(password):
+            self.assertEqual(self.call("/api/users/update", edit, self.cookie)[0], 200)
+            return original(password)
+        with patch.object(self.http.store, "credentials", side_effect=demote_before_write):
+            self.assertEqual(account("late-admin", "administrator", admin), 403)
+        self.assertNotIn("late-admin", [a["name"] for a in self.http.store.accounts()])
+        self.assertEqual(self.call("/api/users", cookie=admin)[0], 401)
+        self.assertEqual(self.call("/api/users", cookie=login("second"))[0], 403)
+
 class AccountMigrationTests(TestCase):
     def test_legacy_users_migrate_and_reopen(self):
         import sqlite3
@@ -171,3 +260,4 @@ class AccountMigrationTests(TestCase):
             reopened = Store(root)
             self.assertEqual(json.loads(reopened.session(token)["cameras"]), ["fixture-camera"])
             self.assertTrue(reopened.accounts()[0]["enabled"])
+            self.assertEqual(set(reopened.session(token)["permissions"]["fixture-camera"]), {"live", "playback", "export"})

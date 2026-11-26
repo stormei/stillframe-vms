@@ -1,0 +1,176 @@
+:host {
+  display: block;
+  min-height: 100vh;
+}
+.twx-login-page {
+  display: grid;
+  grid-template-columns: minmax(290px, 43%) minmax(390px, 1fr);
+  min-height: 100vh;
+  background: var(--tx-surface-1);
+  color: var(--tx-text-default);
+}
+.twx-login-context {
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  min-height: 100vh;
+  padding: 28px 32px 21px;
+  border-right: 1px solid var(--tx-border-subtle);
+  position: relative;
+  isolation: isolate;
+  overflow: hidden;
+  background: var(--tx-surface-header);
+  color: var(--tx-header-text);
+}
+.brand-lockup {
+  display: flex;
+  align-items: center;
+  gap: 18px;
+  color: var(--tx-header-text);
+}
+.brand-mark {
+  display: grid;
+  place-items: center;
+  width: 34px;
+  height: 34px;
+  border: 1px solid var(--tx-header-divider);
+  border-radius: var(--tx-radius-sm);
+  color: var(--tx-header-text);
+  font-size: 11px;
+  font-weight: var(--tx-font-weight-bold);
+  letter-spacing: -0.5px;
+}
+.context-copy {
+  max-width: 340px;
+  padding: 45px 0;
+  margin-block: auto;
+}
+.context-copy h1 {
+  margin: 0;
+  color: var(--tx-header-text);
+  font-size: clamp(32px, 3.5vw, 48px);
+  font-weight: var(--tx-font-weight-medium);
+  letter-spacing: -0.045em;
+  line-height: 1.13;
+}
+.twx-login-panel {
+  display: grid;
+  place-items: center;
+  min-height: 100vh;
+  padding: 32px;
+}
+.twx-login-card {
+  width: min(100%, 370px);
+}
+.twx-login-card-header {
+  margin-bottom: 23px;
+}
+.twx-login-card-header h2 {
+  margin: 0;
+  color: var(--tx-text-strong);
+  font-size: 25px;
+  font-weight: var(--tx-font-weight-semibold);
+  letter-spacing: -0.03em;
+}
+.twx-login-fields {
+  display: flex;
+  flex-direction: column;
+  gap: 11px;
+}
+.twx-login-fields .twx-input {
+  min-height: var(--tx-control-height);
+}
+.field-error {
+  margin-top: -9px;
+  color: var(--tx-text-danger);
+  font-size: var(--tx-font-size-xs);
+}
+.twx-login-submit {
+  width: 100%;
+  margin-top: 18px;
+}
+.twx-login-error {
+  display: flex;
+  align-items: flex-start;
+  gap: var(--tx-space-3);
+  margin-top: 14px;
+  padding: 9px 10px;
+  border: 1px solid var(--tx-border-danger);
+  border-radius: var(--tx-radius-sm);
+  background: var(--tx-surface-danger);
+  color: var(--tx-text-danger);
+  font-size: var(--tx-font-size-sm);
+  line-height: 1.4;
+}
+.twx-login-error > span {
+  display: grid;
+  place-items: center;
+  flex: 0 0 14px;
+  height: 14px;
+  border: 1px solid currentColor;
+  border-radius: 50%;
+  font-size: 9px;
+  font-weight: var(--tx-font-weight-bold);
+}
+@media (max-width: 650px) {
+  .twx-login-page {
+    grid-template-columns: 1fr;
+  }
+  .twx-login-context {
+    min-height: auto;
+    gap: 15px;
+    padding: 18px 22px;
+    border-right: 0;
+    border-bottom: 1px solid var(--tx-border-subtle);
+  }
+  .context-copy {
+    padding: 5px 0 7px;
+  }
+  .context-copy h1 {
+    font-size: 21px;
+  }
+  .twx-login-panel {
+    min-height: 0;
+    padding: 32px 22px 40px;
+  }
+}
+
+.connection-settings-link {
+  display: block;
+  margin-top: 20px;
+  text-align: center;
+  color: var(--tx-color-link);
+  font-size: 12px;
+}
+.brand-mark {
+  object-fit: contain;
+}
+
+.twx-login-context::after {
+  content: '';
+  position: absolute;
+  z-index: -1;
+  width: 380px;
+  height: 380px;
+  right: -140px;
+  bottom: -100px;
+  border: 1px solid var(--tx-header-divider);
+  border-radius: 48px;
+  transform: rotate(30deg);
+  box-shadow:
+    0 0 0 60px var(--tx-header-hover),
+    0 0 0 120px var(--tx-header-hover);
+  pointer-events: none;
+}
+
+.brand-lockup {
+  flex-wrap: wrap;
+}
+
+.twx-login-page.no-branding {
+  grid-template-columns: 1fr;
+}
+:host {--tx-text-danger:var(--tx-state-fault-text);--tx-surface-danger:var(--tx-state-fault-surface);--tx-border-danger:var(--tx-state-fault-text);--tx-border-subtle:var(--tx-border-muted);--tx-font-weight-medium:500;--tx-font-weight-semibold:600;--tx-font-weight-bold:700;--tx-font-size-xs:12px;--tx-font-size-sm:13px;--tx-space-3:12px}
+.twx-field {display:grid;gap:4px;margin:0;font-size:13px;font-weight:500;color:var(--tx-text-default)}
+.twx-input {width:100%;border-radius:var(--tx-radius-sm);font-size:13px;background:var(--tx-surface-1)}
+.twx-login-submit {display:flex;align-items:center;justify-content:center;gap:8px;font-weight:500}

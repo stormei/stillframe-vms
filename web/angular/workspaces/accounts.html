@@ -1,0 +1,188 @@
+<div class="pageHead">
+  <h1>Users and groups</h1>
+  <div class="toolbar">
+    <button id="addUser" (click)="add(false)">Add user</button
+    ><button id="addGroup" (click)="add(true)">Add group</button>
+  </div>
+</div>
+<div class="adminGrid">
+  <aside class="panel cameraList" aria-label="Local accounts">
+    <div id="accounts">
+      <h3>Users</h3>
+      @for (user of users; track user.name) {
+        <button
+          [attr.data-key]="'user/' + user.name"
+          [attr.aria-pressed]="selected === user"
+          (click)="select(user)"
+        >
+          {{ user.name
+          }}<small
+            >{{ user.role }} ·
+            {{ user.enabled ? "Enabled" : "Disabled" }}</small
+          >
+        </button>
+      }
+      <h3>Groups</h3>
+      @for (g of groups; track g.id) {
+        <button
+          [attr.data-key]="'group/' + g.id"
+          [attr.aria-pressed]="selected === g"
+          (click)="select(g, true)"
+        >
+          {{ g.name }}<small>{{ g.enabled ? "Enabled" : "Disabled" }}</small>
+        </button>
+      } @empty {
+        <p>No groups configured.</p>
+      }
+    </div>
+  </aside>
+  <form
+    class="panel"
+    id="accountForm"
+    [hidden]="!opened"
+    (submit)="save($event)"
+    (input)="dirty = !protected"
+    (change)="dirty = !protected"
+  >
+    @if (dirty) {
+      <span class="draftBadge">Unsaved changes</span>
+    }
+    <h2 id="accountTitle">
+      {{ selected?.name || (group ? "New group" : "New user") }}
+    </h2>
+    <label
+      ><span id="principalLabel">{{ group ? "Group name" : "Username" }}</span
+      ><input
+        #principal
+        required
+        maxlength="60"
+        autocomplete="off"
+        name="name"
+        [value]="name"
+        [readOnly]="!!selected && !group"
+        (input)="name = principal.value"
+    /></label>
+    <label id="roleLabel" [hidden]="group"
+      >Role<select
+        #roleField
+        name="role"
+        [disabled]="protected"
+        [value]="role"
+        (change)="role = roleField.value"
+      >
+        <option value="viewer">Viewer</option>
+        <option value="operator">Operator</option>
+        <option value="administrator">Administrator</option>
+      </select></label
+    >
+    <label id="accountPasswordLabel" [hidden]="group || protected"
+      ><span id="accountPasswordText">{{
+        selected ? "Reset password (optional)" : "Password"
+      }}</span
+      ><input
+        #password
+        name="password"
+        type="password"
+        minlength="10"
+        maxlength="256"
+        autocomplete="new-password"
+        [required]="!group && !selected"
+    /></label>
+    <label class="check" id="enabledLabel" [hidden]="protected"
+      ><input
+        #enabledField
+        type="checkbox"
+        name="enabled"
+        [checked]="enabled"
+        (change)="enabled = enabledField.checked"
+      /><span id="enabledText"
+        >{{ group ? "Group" : "Account" }} enabled</span
+      ></label
+    >
+    <fieldset id="membershipField" [hidden]="admin || (group && !selected)">
+      <legend>Group membership</legend>
+      <div id="memberGroups">
+        @if (group) {
+          {{ members || "No members assigned." }}
+        } @else {
+          @for (g of groups; track g.id) {
+            <label class="check"
+              ><input
+                #box
+                type="checkbox"
+                [disabled]="protected"
+                [value]="g.id"
+                [checked]="memberships.includes(g.id!)"
+                (change)="membership(g.id!, box.checked)"
+              />{{ g.name }}{{ g.enabled ? "" : " (disabled)" }}</label
+            >
+          } @empty {
+            No groups configured.
+          }
+        }
+      </div>
+    </fieldset>
+    <fieldset id="grantField" [hidden]="admin">
+      <legend id="grantLegend">
+        {{ group ? "Group" : "Direct" }} camera permissions
+      </legend>
+      <div id="grants">
+        @if (cameras.length) {
+          <table>
+            <thead>
+              <tr>
+                <th>Camera</th>
+                @for (r of rights; track r) {
+                  <th>{{ labels[r] }}</th>
+                }
+                <th>Effective access</th>
+              </tr>
+            </thead>
+            <tbody>
+              @for (cam of cameras; track cam.id) {
+                <tr [attr.data-camera]="cam.id">
+                  <th>{{ cam.name }}</th>
+                  @for (r of rights; track r) {
+                    <td>
+                      <input
+                        #box
+                        type="checkbox"
+                        [disabled]="protected"
+                        [attr.aria-label]="cam.name + ' · ' + labels[r]"
+                        [value]="r"
+                        [checked]="permissions[cam.id]?.includes(r) || false"
+                        (change)="grant(cam.id, r, box.checked)"
+                      />
+                    </td>
+                  }
+                  <td>{{ effective(cam.id) }}</td>
+                </tr>
+              }
+            </tbody>
+          </table>
+        } @else {
+          <p>No cameras configured.</p>
+        }
+      </div>
+    </fieldset>
+    <p id="accountHelp">
+      {{
+        admin
+          ? "Full access to all current and future cameras, recording settings, users and groups."
+          : group
+            ? "Members inherit these permissions while the group is enabled. Export includes playback."
+            : (role === "operator"
+                ? "Operators can also test the saved connection on assigned cameras. "
+                : "") +
+              "Camera access combines direct permissions and enabled groups. Export includes playback."
+      }}
+    </p>
+    <button #saveButton id="saveUser" class="primary" [hidden]="protected">
+      Save {{ group ? "group" : "user" }}
+    </button>
+  </form>
+</div>
+<p id="accountStatus" role="status">{{ status }}</p>
+<button id="reloadUsers" [hidden]="!retry" (click)="requestReload()">
+  Reload accounts
+</button>

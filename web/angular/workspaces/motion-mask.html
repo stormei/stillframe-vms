@@ -1,0 +1,51 @@
+<button
+  type="button"
+  id="loadMaskPreview"
+  [disabled]="!camera"
+  (click)="load()"
+>
+  {{ caption() }}
+</button>
+<p id="maskStatus" role="status">{{ status() }}</p>
+<div id="maskStage" [hidden]="!visible()">
+  @if (src(); as url) {
+    <img
+      id="maskImage"
+      alt="Camera preview for drawing motion exclusions"
+      [src]="url"
+      (load)="loaded(url)"
+      (error)="failed(url)"
+    />
+  }
+  <div
+    #overlay
+    id="maskOverlay"
+    (pointerdown)="down($event)"
+    (pointermove)="move($event)"
+    (pointerup)="up($event)"
+    (pointercancel)="cancel()"
+    (lostpointercapture)="cancel()"
+  >
+    @for (r of boxes(); track $index) {
+      <span
+        [style.left.%]="r[0]"
+        [style.top.%]="r[1]"
+        [style.width.%]="r[2] - r[0]"
+        [style.height.%]="r[3] - r[1]"
+        >{{ $index + 1 }}</span
+      >
+    }
+  </div>
+</div>
+<label
+  >Exclude regions from local detection<textarea
+    #field
+    name="masks"
+    rows="2"
+    aria-describedby="maskHelp"
+    (input)="paint()"
+  ></textarea></label
+><small id="maskHelp"
+  >One rectangle per line. Enter left, top, right, bottom as percentages from
+  the top-left, for example 0, 60, 100, 100.</small
+>

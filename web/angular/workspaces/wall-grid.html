@@ -1,0 +1,80 @@
+@for (model of models; track model; let i = $index) {
+  <section
+    #tile
+    class="wallTile"
+    tabindex="0"
+    [hidden]="maximized && i !== focused"
+    [attr.data-selected]="i === focused"
+    [attr.aria-label]="model.title + (i === focused ? ' selected' : '')"
+    [attr.data-widget]="model.widget?.type"
+    [style.--tile-width]="model.width"
+    [style.--order]="model.widget ? model.widget.y * 12 + model.widget.x : null"
+    [style.--column]="model.widget ? model.widget.x + 1 : null"
+    [style.--row]="model.widget ? model.widget.y + 1 : null"
+    [style.--width]="model.widget?.w"
+    [style.--height]="model.widget?.h"
+    (focus)="select(i)"
+    (dblclick)="toggleTile(i)"
+    (keydown.enter)="$event.target === tile && toggleTile(i)"
+  >
+    <div class="tileHeading">
+      <button type="button" (click)="select(i)">{{ model.title }}</button
+      ><small></small><small class="tileActivity" hidden></small>
+    </div>
+    <div
+      class="tileBody"
+      [hidden]="
+        model.widget?.type === 'map' || model.widget?.type === 'activity'
+      "
+    ></div>
+    @if (model.widget?.type === "map") {
+      <div class="widgetFeed">
+        @if (map(); as layout) {
+          @if (layout.revision) {
+            <div class="miniMap">
+              <img
+                [src]="'/api/map/image?revision=' + layout.revision"
+                alt="Site plan"
+              />
+              @for (pin of layout.pins; track pin.camera) {
+                <button
+                  class="miniPin"
+                  [style.left.%]="pin.x * 100"
+                  [style.top.%]="pin.y * 100"
+                  [title]="cameraName(pin.camera)"
+                  [attr.aria-label]="
+                    cameraName(pin.camera) +
+                    (lookback.recent(pin, layout.now) ? ' · Recent motion' : '')
+                  "
+                  [attr.data-motion]="lookback.recent(pin, layout.now)"
+                  (click)="openMap(pin.camera)"
+                >
+                  {{ lookback.recent(pin, layout.now) ? "!" : "●" }}
+                </button>
+              }
+            </div>
+          }
+        }
+        <small>{{ mapStatus() }}</small
+        ><button (click)="openMap()">Open map</button>
+      </div>
+    }
+    @if (model.widget?.type === "activity") {
+      <div class="widgetFeed">
+        @for (row of history.viewEvents(); track $index) {
+          <button (click)="history.review(row, false)">
+            {{ row.name }} · {{ row.kind }} · {{ history.clock(row.start) }}
+          </button>
+        } @empty {
+          <small>{{
+            history.eventMessage() || "No activity in this view."
+          }}</small>
+        }
+      </div>
+    }
+  </section>
+} @empty {
+  @if (dashboard) {
+    <p>No widgets in this view.</p>
+  }
+}

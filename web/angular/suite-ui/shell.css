@@ -1,0 +1,36 @@
+.suiteHeader .brandCopy,.suiteHeader .accountCopy {display:grid;gap:3px;text-align:start;min-width:0;line-height:1.2}
+.suiteHeader .brandCopy strong {font:600 13px/1.2 Inter,sans-serif;letter-spacing:-.25px}
+.suiteHeader .brandCopy small,.suiteHeader .accountCopy small {font:400 10px/1.2 Inter,sans-serif;letter-spacing:0;color:var(--tx-header-muted)}
+.suiteHeader .brand {flex:0 1 220px;min-width:100px;max-width:220px}
+.suiteHeader nav .commandIcon {font-size:12px;opacity:.7}
+.suiteHeader nav button:is([aria-current=page],[aria-selected=true])::after {inset-inline:16px;height:2px;border-radius:0}
+.suiteHeader .accountMenu {border-inline-start:1px solid var(--tx-header-divider);padding-inline-start:16px}
+.suiteHeader #identity {display:flex;align-items:center;gap:9px;max-width:224px;min-height:42px;padding:4px 8px;border-radius:4px;list-style:none}
+.suiteHeader #identity::-webkit-details-marker {display:none}
+.suiteHeader #identity:hover,.suiteHeader #identity:focus-visible {background:var(--tx-header-hover)}
+.suiteHeader .accountCopy strong {font:500 12px/1.2 Inter,sans-serif;overflow:hidden;text-overflow:ellipsis}
+.suiteHeader .accountIcon {flex:none;width:30px;height:30px;padding:8px;fill:currentColor;border-radius:50%;background:var(--tx-header-hover)}
+.suiteHeader .accountChevron {color:var(--tx-header-muted);font-size:13px}
+.suiteHeader .accountMenu>div {min-width:190px;border-radius:4px}
+.suiteHeader .accountMenu button {min-height:38px;padding:0 12px;font-size:13px}
+.suiteHeader #logout {border-top:1px solid var(--tx-border-muted)}
+.suiteHeader .navToggle {display:none}
+@media(max-width:1050px){
+  .suiteHeader .brand {flex-basis:auto;padding-inline-end:16px}
+  .suiteHeader .accountCopy,.suiteHeader .accountChevron {display:none}
+}
+@media(max-width:800px){
+  header.suiteHeader:has(>.brand) {display:flex;position:sticky;top:0;z-index:10;height:var(--tx-header-height);padding:0 12px;gap:8px;flex-wrap:nowrap;overflow:visible}
+  .suiteHeader .brand {flex:1;max-width:none;padding:0;border:0}
+  .suiteHeader .accountMenu {margin:0;border:0;padding:0}
+  .suiteHeader .navToggle {display:grid;place-items:center;width:38px;height:38px;padding:0;background:transparent;color:var(--tx-header-text);border:0}
+  .suiteHeader:not(:has(nav button:not([hidden]),nav a)) .navToggle {display:none}
+  .suiteHeader #workspaceNav {display:none}
+  .suiteHeader .navToggle[aria-expanded=true]+#workspaceNav {display:grid;position:absolute;inset:100% 8px auto auto;width:max-content;min-width:190px;height:auto;padding:4px;background:var(--tx-surface-1);color:var(--tx-text-default);border:1px solid var(--tx-border-default);border-radius:4px;box-shadow:0 4px 16px #0003}
+  .suiteHeader #workspaceNav :is(button,a) {display:flex;align-items:center;min-height:38px;padding:0 12px;border-radius:3px;color:var(--tx-text-default);font-size:13px;text-align:start}
+  .suiteHeader #workspaceNav :is(button,a):hover,.suiteHeader #workspaceNav :is([aria-current=page],[aria-selected=true]) {background:var(--tx-surface-selected);color:var(--tx-text-strong)}
+  .suiteHeader #workspaceNav button::after {display:none}
+  .suiteHeader #workspaceNav button:focus-visible {outline-color:var(--tx-border-focus)}
+  .suiteHeader #workspaceNav .commandIcon {display:inline}
+}
+

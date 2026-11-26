@@ -1,0 +1,329 @@
+/* Stillframe's local copy of the Factory Intelligence light shell and surfaces. */
+:root {
+  --tx-header-height: 64px;
+  --tx-header-text: #e6eef5;
+  --tx-header-muted: #d8e5ef;
+  --tx-header-divider: rgb(255 255 255 / 20%);
+  --tx-header-hover: rgb(255 255 255 / 7%);
+  --tx-app-background: #f3f6fa;
+  --tx-surface-header: #072746;
+  --tx-navigation-accent: #e96032;
+  --tx-color-primary: #007cbb;
+  --tx-color-primary-hover: #135a96;
+  --tx-text-strong: #17243a;
+  --tx-text-muted: #5c6c81;
+  --tx-surface-1: #fff;
+  --tx-surface-2: #f7f9fc;
+  --tx-surface-selected: #eaf1f5;
+  --tx-border-muted: #dce3ed;
+  --tx-radius-sm: 6px;
+  --tx-state-running-text: #246b4a;
+  --tx-state-running-surface: #e8f5ee;
+  --tx-state-fault-text: #a12f29;
+  --tx-state-fault-surface: #fbebea;
+}
+header:has(> .brand) {
+  background: var(--tx-surface-header);
+  color: var(--tx-header-text);
+  border-bottom: 1px solid var(--tx-header-divider);
+}
+header .brand {
+  font-size: 18px;
+  font-weight: 600;
+  letter-spacing: -.025em;
+  gap: 10px;
+}
+@media (min-width: 851px) {
+  header:has(> .brand) {
+    position: sticky;
+    top: 0;
+    z-index: 10;
+    height: var(--tx-header-height);
+    gap: 20px;
+    padding-inline: 32px;
+  }
+  header .brand {
+    padding-inline-end: 24px;
+    border-inline-end: 1px solid var(--tx-header-divider);
+  }
+  header nav {gap:4px}
+  header nav button {padding-inline:16px}
+  html {scroll-padding-top:calc(var(--tx-header-height) + 8px)}
+}
+header .brand i {
+  display:grid;
+  place-items:center;
+  width:32px;
+  height:32px;
+  border:1px solid var(--tx-header-divider);
+  border-radius:5px;
+  background:var(--tx-header-hover);
+  transform:none;
+}
+header .brand i::after {
+  content:"";
+  width:12px;
+  height:9px;
+  border:2px solid currentColor;
+  border-radius:3px;
+}
+header nav button {
+  position:relative;
+  color:var(--tx-header-muted);
+  font-size:13px;
+  font-weight:500;
+}
+header nav button:hover {background:var(--tx-header-hover);color:var(--tx-header-text)}
+header nav button:is([aria-current=page],[aria-selected=true]) {
+  background:transparent;
+  box-shadow:none;
+  color:var(--tx-header-text);
+  font-weight:600;
+}
+header nav button:is([aria-current=page],[aria-selected=true])::after {
+  content:"";
+  position:absolute;
+  inset:auto 12px 0;
+  height:3px;
+  background:var(--tx-navigation-accent);
+}
+#watch .pageHead h1, #management .pageHead h1, #siteMap > .pageHead h1, .heading h1 {
+  font-size:clamp(24px,2.2vw,30px);
+  font-weight:600;
+  letter-spacing:-.035em;
+  color:var(--tx-text-strong);
+}
+#watch .panel, #wallGrid, .layout .screen, .layout > aside, .results {
+  border-radius:0;
+  border-color:var(--tx-border-muted);
+}
+.dirHead, .listTitle, #cameraAdmin .cameraList {background:var(--tx-surface-2)}
+#cameraAdmin .adminGrid {border-color:var(--tx-border-muted)}
+#inventory button[aria-pressed=true], #cameraGrid button[aria-pressed=true] {
+  background:var(--tx-surface-selected);
+  color:var(--tx-text-strong);
+  box-shadow:inset 2px 0 var(--tx-navigation-accent);
+}
+#wallGrid {
+  border:0;
+  background:var(--tx-app-background);
+  gap:8px;
+  padding:0 0 8px;
+}
+#wallGrid .wallTile {
+  border:1px solid var(--tx-border-muted);
+  border-radius:0;
+}
+#wallGrid .wallTile[data-selected=true] {
+  border-color:var(--tx-color-primary);
+  outline:1px solid var(--tx-color-primary);
+  outline-offset:-2px;
+}
+#wallGrid .wallTile:focus-visible, #wallGrid .wallTile.dropTarget {
+  outline:3px dashed var(--tx-color-primary-hover);
+  outline-offset:-3px;
+}
+.tileHeading {
+  background:var(--tx-surface-1);
+  color:var(--tx-text-strong);
+  border-bottom:1px solid var(--tx-border-muted);
+  padding:4px 10px;
+}
+.tileHeading button {color:var(--tx-text-strong);font-weight:600}
+.tileHeading small {color:var(--tx-text-muted)}
+.tileHeading .tileActivity {border-color:var(--tx-border-muted)}
+.tileHeading [data-live=true], .tileHeading .tileActivity[data-stopped=true],
+.healthReading [data-live=true], .healthReading [data-stopped=true] {
+  justify-self:start;
+  border:0;
+  border-radius:3px;
+  padding:2px 6px;
+  font-weight:600;
+}
+.tileHeading [data-live=true], .healthReading [data-live=true] {
+  color:var(--tx-state-running-text);
+  background:var(--tx-state-running-surface);
+}
+.tileHeading .tileActivity[data-stopped=true], .healthReading [data-stopped=true] {
+  color:var(--tx-state-fault-text);
+  background:var(--tx-state-fault-surface);
+}
+button.primary:hover:enabled {background:var(--tx-color-primary-hover);color:white}
+@media(max-width:600px) {
+  header .brand i {width:24px;height:24px}
+}
+
+/* Dashboard editor uses Factory Intelligence's library, canvas and inspector pattern. */
+.designLayout {
+  display:grid;
+  grid-template-columns:minmax(150px,190px) minmax(0,1fr) minmax(175px,220px);
+  gap:12px;
+  align-items:start;
+  margin-bottom:12px;
+}
+.designLibrary,.designProperties,.designSurface {
+  min-width:0;
+  padding:14px;
+  background:var(--tx-surface-1);
+  border:1px solid var(--tx-border-muted);
+}
+.designLayout h2 {font-size:16px}
+.designLayout h3,.designLayout p {font-size:13px}
+.designLayout p {color:var(--tx-text-muted)}
+.designLibrary button {
+  display:block;width:100%;text-align:start;margin:4px 0;
+  background:var(--tx-surface-2);cursor:grab;overflow-wrap:anywhere;
+}
+.designProperties fieldset {margin:18px 0 0;border:1px solid var(--tx-border-muted)}
+#widgetGeometry {display:grid;grid-template-columns:1fr 1fr;gap:0 8px}
+#widgetGeometry input {min-width:0}
+#designCanvas {
+  --row-height:28px;
+  position:relative;min-height:672px;
+  background-color:var(--tx-surface-2);
+  background-image:linear-gradient(to right,var(--tx-border-muted) 1px,transparent 1px),linear-gradient(to bottom,var(--tx-border-muted) 1px,transparent 1px);
+  background-size:calc(100% / 12) var(--row-height);
+  outline:1px solid var(--tx-border-muted);
+}
+.designTile:focus-visible {outline:3px dashed var(--tx-color-primary-hover);outline-offset:-3px}
+#savedViewPicker {max-width:320px}
+#wallGrid.dashboardWall:not(.maximized) {
+  grid-template-columns:repeat(12,minmax(0,1fr));grid-auto-rows:clamp(28px,3.7vw,60px);gap:3px;
+}
+#wallGrid.dashboardWall:not(.maximized) .wallTile {
+  grid-column:var(--column) / span var(--width);
+  grid-row:var(--row) / span var(--height);
+  align-self:stretch;display:flex;flex-direction:column;
+}
+.dashboardWall:not(.maximized) .tileBody {aspect-ratio:auto;min-height:0;flex:1;overflow:auto;overflow-wrap:anywhere;white-space:pre-wrap}
+.dashboardWall .wallTile:is([data-widget=clock],[data-widget=note]) .tileBody {
+  background:var(--tx-surface-1);color:var(--tx-text-strong);padding:8px;
+}
+.dashboardWall [data-widget=clock] .tileBody {font-size:clamp(16px,2vw,30px);font-variant-numeric:tabular-nums}
+.dashboardWall [data-widget=note] .tileBody {place-items:start;text-align:start}
+@media(max-width:950px) {
+  .designLayout {grid-template-columns:minmax(130px,170px) minmax(0,1fr)}
+  .designProperties {grid-column:1/-1}
+}
+@media(max-width:640px) {
+  .designLayout {grid-template-columns:minmax(0,1fr)}
+  .designLibrary button {display:inline-block;width:auto;margin:3px}
+  #wallGrid.dashboardWall:not(.maximized) {display:flex;flex-direction:column}
+  #wallGrid.dashboardWall:not(.maximized) .wallTile {order:var(--order)}
+  #wallGrid.dashboardWall:not(.maximized) .tileBody {aspect-ratio:16/9;flex:auto}
+}
+
+/* GridStack owns tile coordinates and handle hit areas in the editor. */
+#designCanvas.grid-stack .designTile {
+  display:block;margin:0;padding:0;border:0;overflow:visible;background:transparent;
+}
+.designTile .grid-stack-item-content {
+  display:flex;flex-direction:column;overflow:hidden;border:1px solid var(--tx-border-muted);
+  border-radius:4px;background:var(--tx-surface-1);cursor:grab;
+}
+.designTile .grid-stack-item-content strong {padding:2px 6px;font-size:13px}
+.designTile .widgetSample {display:grid;align-items:center;min-height:0;flex:1;overflow:hidden;white-space:pre-wrap;overflow-wrap:anywhere}
+.designTile .widgetSample iframe {width:100%;height:100%;min-height:0;border:0;background:#17243a;pointer-events:none}
+.designLibrary button img {width:52px;height:32px;object-fit:contain;background:#17243a;margin-right:6px;vertical-align:middle}
+#widgetAppearance input[type=color] {width:100%;padding:3px}
+.designLibrary button small {display:block;font-size:12px;font-weight:400;color:var(--tx-text-muted)}
+
+.designerCommands {display:flex;align-items:center;flex-wrap:wrap;gap:8px;padding:10px 12px;background:var(--tx-surface-1);border:1px solid var(--tx-border-muted)}
+#dashboardEditor .designerCommands h1 {font-size:19px;margin:0 auto 0 0;color:var(--tx-text-strong)}
+.designerCommands .layoutPicker {display:flex;align-items:center;gap:6px;margin:0}
+.layoutPicker select {max-width:24ch}
+.layoutFiles {position:relative}
+.layoutFiles summary {padding:6px;cursor:pointer}
+.layoutFiles>div {position:absolute;z-index:5;right:0;min-width:170px;padding:5px;background:var(--tx-surface-1);border:1px solid var(--tx-border-muted)}
+.layoutFiles button {display:block;text-align:left;border:0;width:100%}
+.designerFeedback {display:flex;align-items:center;gap:10px;color:var(--tx-text-muted);font-size:13px}
+.designerFeedback:has(output:not(:empty)),.designerFeedback:has(button:not([hidden])) {padding:5px 12px}
+#dashboardEditor .designLayout {gap:0;align-items:stretch;border:1px solid var(--tx-border-muted);margin-top:6px}
+#dashboardEditor :is(.designLibrary,.designProperties,.designSurface) {border:0}
+#dashboardEditor .designSurface {background:var(--tx-app-background);border-inline:1px solid var(--tx-border-muted)}
+.designSurface>label {display:flex;align-items:center;gap:8px;margin:0 0 12px}
+.designSurface>label input {width:min(26em,65%)}
+.canvasFrame {position:relative}
+#canvasEmpty {position:absolute;z-index:1;top:48px;left:10%;right:10%;background:var(--tx-surface-1);padding:14px;text-align:center;pointer-events:none;border:1px dashed var(--tx-border-muted)}
+.designTileBar {display:flex;align-items:center;min-width:0;justify-content:space-between;background:var(--tx-surface-header);color:white}
+.designTileBar strong {overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.designTileBar .tileRemove {display:grid;place-items:center;flex:none;width:26px;height:24px;min-height:0;padding:0;background:transparent;color:white;border:0;font-size:19px}
+.designTileBar .tileRemove:hover,.designTileBar .tileRemove:focus-visible {background:var(--tx-state-fault-surface);color:var(--tx-state-fault-text)}
+.designTile[data-selected=true] .grid-stack-item-content {outline:2px solid var(--tx-color-primary);outline-offset:-2px}
+#widgetRemove {color:var(--tx-state-fault-text)}
+#wallGrid.dashboardWall>p {grid-column:1/-1;padding:16px;color:white}
+@media(max-width:640px){.designerCommands h1 {flex-basis:100%}.designerCommands .layoutPicker {flex:1}.layoutPicker select {min-width:0;width:100%}}
+
+/* Factory Intelligence appearance settings. The palette is independent of display mode. */
+:root {
+  color-scheme:light;
+  --tx-color-primary-strong:#0f4c81;
+  --tx-color-link:#135a96;
+}
+:root[data-theme=dark] {
+  color-scheme:dark;
+  --tx-app-background:#101722;
+  --tx-surface-1:#182231;
+  --tx-surface-2:#1d293a;
+  --tx-surface-toolbar:#253247;
+  --tx-surface-selected:#263b50;
+  --tx-selection-background:var(--tx-surface-selected);
+  --tx-text-default:#e2e8ee;
+  --tx-text-strong:#f1f5f9;
+  --tx-text-muted:#b2c0cc;
+  --tx-border-default:#46566c;
+  --tx-border-muted:#303e52;
+  --tx-border-focus:#8bc5ee;
+  --tx-color-link:#8bc5ee;
+  --tx-color-danger:#ffaba5;
+  --tx-color-success:#8ed3ad;
+  --tx-state-fault-surface:#432a2b;
+  --tx-state-fault-text:#ffaba5;
+  --tx-state-running-surface:#203c30;
+  --tx-state-running-text:#91ddb2;
+}
+.accountMenu {position:relative;margin-inline-start:auto}
+.accountMenu summary {cursor:pointer;padding:6px;color:white}
+.accountMenu>div {position:absolute;z-index:20;inset-inline-end:0;top:100%;width:max-content;max-width:90vw;padding:4px;background:var(--tx-surface-1);border:1px solid var(--tx-border-default);box-shadow:0 4px 16px #0003}
+header .accountMenu button {display:block;width:100%;text-align:start;color:var(--tx-text-default);background:transparent}
+.accountMenu button:hover {background:var(--tx-surface-selected)}
+dialog {background:var(--tx-surface-1);color:var(--tx-text-default)}
+button.primary,.modes input:checked+span {background:var(--tx-color-primary-strong);border-color:var(--tx-color-primary-strong)}
+button.primary:hover:enabled {background:var(--tx-color-primary-strong);filter:brightness(1.1)}
+a {color:var(--tx-color-link)}
+#wallGrid.dashboardWall>p {color:var(--tx-text-default)}
+[data-theme=dark] :is(.foot,#manage p,#cards,.layout aside p,main>small) {color:var(--tx-text-muted)}
+[data-theme=dark] #message {background:var(--tx-surface-selected)}
+[data-theme=dark] .credentialWarning {background:#3e3425;color:#efcc86}
+:root[data-theme] {
+  --tx-color-primary-hover:var(--tx-color-primary-strong);
+  --tx-color-link:var(--tx-color-primary-strong);
+  --tx-border-focus:var(--tx-color-link);
+  --tx-navigation-accent:color-mix(in srgb,var(--tx-color-primary) 35%,white);
+  --tx-surface-selected:color-mix(in srgb,var(--tx-color-primary) 12%,var(--tx-surface-1));
+}
+:root[data-theme=dark] {
+  --tx-color-link:color-mix(in srgb,var(--tx-color-primary) 55%,white);
+  --tx-surface-selected:color-mix(in srgb,var(--tx-color-primary) 24%,var(--tx-surface-1));
+}
+[data-theme=dark] :is(.heading,.layout aside,.results) small {color:var(--tx-text-muted)}
+.mapMarker[data-motion=true]::after {background:white}
+@media(max-width:600px){header .accountMenu {grid-column:2/-1;grid-row:1}}
+
+/* Suite shell. Keep the recorder and every recording-review entry point in step. */
+.skipLink {position:fixed;inset:4px auto auto 8px;transform:translateY(-160%);z-index:100;padding:8px 14px;background:var(--tx-surface-1);color:var(--tx-text-default)}
+.skipLink:focus {transform:none}
+.mapCameraView>.skipLink {display:none}
+body.mapCameraView sf-recorder-header {display:none}
+
+/* Shared form density for configuration tasks in the recorder and review workspace. */
+:root {--tx-control-height:38px;--tx-control-height-sm:28px;--tx-control-padding-x:.5rem;--tx-control-padding-y:.35rem;--tx-font-size-md:13px;--tx-text-secondary:#405167}
+:root[data-theme=dark] {--tx-text-secondary:#c8d4df}
+:is(#management,#gate,#manage,dialog) label {font-size:var(--tx-font-size-md);font-weight:500;color:var(--tx-text-secondary)}
+:is(#management,#gate,#manage,dialog) :is(select,textarea,input:not([type=checkbox],[type=radio],[type=color],[type=file],[type=range])) {
+  min-width:0;min-height:var(--tx-control-height);padding:var(--tx-control-padding-y) var(--tx-control-padding-x);border:1px solid var(--tx-border-default);border-radius:var(--tx-radius-sm);background:var(--tx-surface-1);color:var(--tx-text-default);font:inherit;font-size:var(--tx-font-size-md)
+}
+#management #widgetGeometry input {min-height:var(--tx-control-height-sm);height:var(--tx-control-height-sm)}
+:is(#management,#gate,#manage,dialog) :is(input,select,textarea):focus-visible {border-color:var(--tx-border-focus);outline:2px solid var(--tx-border-focus);outline-offset:1px}
+body:has(sf-login) sf-recorder-header,body:has(sf-login) > .skipLink {display:none!important}
+#mainContent:has(sf-login) {padding:0;margin:0;max-width:none;width:100%}

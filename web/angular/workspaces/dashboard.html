@@ -1,0 +1,317 @@
+<div class="designerCommands">
+  <h1 id="dashboardHeading">View designer</h1>
+  <label class="layoutPicker"
+    >Layout<select
+      #list
+      id="dashboardList"
+      [disabled]="!ready"
+      (change)="switch(list.value, list)"
+    >
+      <option value="" [selected]="!draft.id">New view</option>
+      @for (layout of layouts; track layout.id) {
+        <option [value]="layout.id" [selected]="draft.id === layout.id">
+          {{ layout.name }}
+        </option>
+      }
+    </select></label
+  >
+  <button id="dashboardNew" [disabled]="!ready" (click)="create(name)">
+    New
+  </button>
+  <details class="layoutFiles">
+    <summary>Layout tools</summary>
+    <div>
+      <button id="dashboardImport" [disabled]="!ready" (click)="file.click()">
+        Import layout</button
+      ><button id="dashboardExport" [disabled]="!ready" (click)="export()">
+        Export layout</button
+      ><button id="dashboardReload" [hidden]="!draft.id" (click)="reload()">
+        Reload saved view
+      </button>
+    </div>
+  </details>
+  <input
+    #file
+    id="dashboardFile"
+    type="file"
+    accept=".json"
+    hidden
+    (change)="import(file)"
+  /><button
+    class="primary"
+    id="dashboardSave"
+    [disabled]="!ready"
+    (click)="save()"
+  >
+    {{ retrySave ? "Retry save" : "Save view" }}
+  </button>
+</div>
+<div class="designerFeedback">
+  <output id="dashboardStatus" role="status">{{ status }}</output
+  ><button #undoButton id="undoWidget" [hidden]="!removed" (click)="undo()">
+    Undo removal</button
+  ><button id="dashboardRetry" [hidden]="!retryLoad" (click)="open()">
+    Retry
+  </button>
+</div>
+<div class="designLayout" [inert]="!ready">
+  <aside class="designLibrary">
+    <h2>Widget library</h2>
+    <p>Drag onto the grid or select to add.</p>
+    <h3>Cameras</h3>
+    <div id="paletteCameras">
+      @if (active && ready) {
+        @for (camera of cameras; track camera.id) {
+          <button
+            type="button"
+            draggable="true"
+            (click)="add({ type: 'camera', camera: camera.id })"
+            (dragstart)="
+              dragStart({ type: 'camera', camera: camera.id }, $event)
+            "
+            (dragend)="dragEnd()"
+          >
+            @if (live(camera.id)) {
+              @if (failedSnapshots.has(camera.id)) {
+                <small>Snapshot unavailable</small>
+              } @else {
+                <img
+                  alt=""
+                  loading="lazy"
+                  draggable="false"
+                  [src]="snapshot(camera.id)"
+                  (error)="failedSnapshots.add(camera.id)"
+                />
+              }
+            }
+            {{ camera.name }}
+          </button>
+        } @empty {
+          No cameras configured.
+        }
+      }
+    </div>
+    <h3>Widgets</h3>
+    <div id="paletteWidgets">
+      @for (seed of extras; track seed.type) {
+        <button
+          draggable="true"
+          (click)="add(seed)"
+          (dragstart)="dragStart(seed, $event)"
+          (dragend)="dragEnd()"
+        >
+          {{ title(seed) }}
+        </button>
+      }
+    </div>
+  </aside>
+  <section class="designSurface">
+    <div class="dashboardIdentity">
+      <label
+        >View name<input
+          #name
+          id="dashboardName"
+          maxlength="80"
+          [value]="draft.name"
+          (input)="rename(name.value)"
+      /></label>
+      <details class="accessSettings">
+        <summary>View access ({{ draft.users.length }})</summary>
+        <fieldset>
+          <legend>Assigned users</legend>
+          <div id="dashboardUsers">
+            @for (user of accounts; track user.name) {
+              <label class="check"
+                ><input
+                  #box
+                  type="checkbox"
+                  [checked]="draft.users.includes(user.name)"
+                  (change)="assign(user.name, box.checked)"
+                />{{ user.name }}</label
+              >
+            }
+          </div>
+        </fieldset>
+      </details>
+    </div>
+    <div class="canvasFrame">
+      <p id="canvasEmpty" [hidden]="draft.widgets.length">
+        Add a camera or widget from the widget library.
+      </p>
+      <div
+        #canvas
+        id="designCanvas"
+        class="grid-stack"
+        aria-label="View canvas"
+        (dragover)="dragOver($event)"
+        (drop)="drop($event)"
+      >
+        @if (active && ready) {
+          @for (w of draft.widgets; track w; let i = $index) {
+            <div
+              class="grid-stack-item designTile"
+              role="group"
+              tabindex="0"
+              [attr.data-index]="i"
+              [attr.data-selected]="i === selected"
+              [attr.aria-label]="title(w)"
+              (focus)="select(i)"
+              (click)="select(i)"
+              (keydown)="key($event, i)"
+            >
+              <div class="grid-stack-item-content">
+                <div class="designTileBar">
+                  <strong>{{ title(w) }}</strong
+                  ><button
+                    type="button"
+                    class="tileRemove"
+                    [title]="'Remove ' + title(w) + ' from view'"
+                    [attr.aria-label]="'Remove ' + title(w) + ' from view'"
+                    (pointerdown)="$event.stopPropagation()"
+                    (mousedown)="$event.stopPropagation()"
+                    (click)="$event.stopPropagation(); remove(i)"
+                  >
+                    ×
+                  </button>
+                </div>
+                @if (w.type === "camera") {
+                  <div class="widgetSample">
+                    @if (preview(w.camera); as src) {
+                      <iframe
+                        [src]="src"
+                        [title]="title(w) + ' live preview'"
+                        tabindex="-1"
+                      ></iframe>
+                    } @else {
+                      Live preview unavailable
+                    }
+                  </div>
+                } @else if (w.type === "clock") {
+                  <time
+                    class="widgetSample"
+                    [style.color]="style(w).ink"
+                    [style.background-color]="style(w).paper"
+                    [style.font-size]="font(style(w).size)"
+                    [style.text-align]="style(w).align"
+                    [style.justify-items]="
+                      style(w).align === 'left'
+                        ? 'start'
+                        : style(w).align === 'right'
+                          ? 'end'
+                          : 'center'
+                    "
+                    >{{ clock }}</time
+                  >
+                } @else if (w.type === "map" || w.type === "activity") {
+                  <div class="widgetSample">
+                    {{
+                      w.type === "map"
+                        ? "Shared camera map"
+                        : "Camera activity in this view"
+                    }}
+                  </div>
+                } @else {
+                  <div
+                    class="widgetSample"
+                    [style.color]="style(w).ink"
+                    [style.background-color]="style(w).paper"
+                    [style.font-size]="font(style(w).size)"
+                    [style.text-align]="style(w).align"
+                  >
+                    {{ w.text || "Empty note" }}
+                  </div>
+                }
+              </div>
+            </div>
+          }
+        }
+      </div>
+    </div>
+    <p>
+      Arrows move · Shift + arrows resize · Delete removes the focused widget.
+    </p>
+  </section>
+  <aside class="designProperties">
+    <h2>Widget properties</h2>
+    <p id="widgetEmpty" [hidden]="current">Select a widget on the canvas.</p>
+    @if (current; as w) {
+      <div id="widgetInspector">
+        <strong id="widgetTitle">{{ title(w) }}</strong>
+        <div id="widgetGeometry">
+          @for (k of keys; track k) {
+            <label
+              >{{ labels[k]
+              }}<input
+                #v
+                type="number"
+                step="1"
+                min="1"
+                [max]="k === 'x' || k === 'w' ? 12 : 24"
+                [value]="w[k] + (k === 'x' || k === 'y' ? 1 : 0)"
+                (change)="geometry(k, v)"
+            /></label>
+          }
+        </div>
+        @if (w.type === "note") {
+          <label
+            >Note<textarea
+              #text
+              id="widgetNote"
+              maxlength="1024"
+              [value]="w.text || ''"
+              (input)="note(text.value)"
+            ></textarea>
+          </label>
+        }
+        @if (w.type === "clock" || w.type === "note") {
+          <fieldset id="widgetAppearance">
+            <legend>Appearance</legend>
+            <label
+              >Font size<select
+                #size
+                id="widgetSize"
+                [value]="appearance?.size"
+                (input)="setStyle('size', size.value)"
+              >
+                <option value="small">Small</option>
+                <option value="medium">Medium</option>
+                <option value="large">Large</option>
+              </select></label
+            >
+            <label
+              >Alignment<select
+                #align
+                id="widgetAlign"
+                [value]="appearance?.align"
+                (input)="setStyle('align', align.value)"
+              >
+                <option value="left">Left</option>
+                <option value="center">Center</option>
+                <option value="right">Right</option>
+              </select></label
+            >
+            <label
+              >Text color<input
+                #ink
+                type="color"
+                id="widgetInk"
+                [value]="appearance?.ink"
+                (input)="setStyle('ink', ink.value)"
+            /></label>
+            <label
+              >Background<input
+                #paper
+                type="color"
+                id="widgetPaper"
+                [value]="appearance?.paper"
+                (input)="setStyle('paper', paper.value)"
+            /></label>
+          </fieldset>
+        }
+        <button id="widgetRemove" (click)="remove(selected)">
+          Remove widget
+        </button>
+      </div>
+    }
+  </aside>
+</div>

@@ -1,6 +1,6 @@
-"""Validate the actual JS ranker against decoded workshop pixels.
+"""Validate the TypeScript ranker against decoded workshop pixels.
 Usage: python3 tools/verify.py DIRECTORY_WITH_150_FFMPEG_PNGS
-Requires Pillow and Node. Decode: ffmpeg -i web/static/workbench.webm /tmp/frames/%03d.png
+Requires Pillow and Node 22.18 or newer. Decode: ffmpeg -i web/static/workbench.webm /tmp/frames/%03d.png
 """
 import json, subprocess, sys
 from pathlib import Path
@@ -18,7 +18,7 @@ def verify(label, ref, rect, expected, brightness=False):
         t=n/2
         mean=ImageStat.Stat(ImageChops.difference(target,sample(t,rect,brightness))).mean
         values.append(dict(t=t,d=sum(mean)/3))
-    program="import {rankChanges} from './web/src/review.js';import fs from 'node:fs';console.log(JSON.stringify(rankChanges(JSON.parse(fs.readFileSync(0,'utf8')),.5)))"
+    program="import {rankChanges} from './web/angular/recorder/rank-changes.ts';import fs from 'node:fs';console.log(JSON.stringify(rankChanges(JSON.parse(fs.readFileSync(0,'utf8')),.5)))"
     out=subprocess.check_output(['node','--input-type=module','-e',program],cwd=root,input=json.dumps(values).encode())
     times=[hit['t'] for hit in json.loads(out)]
     assert times==expected,(label,times,expected)

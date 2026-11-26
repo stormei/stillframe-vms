@@ -1,0 +1,206 @@
+<main [hidden]="sources()" id="view" tabindex="-1">
+  <div class="heading">
+    <div>
+      <small>RECORDING REVIEW</small>
+      <h1 id="title">{{ selected()?.name || "Workshop bench" }}</h1>
+    </div>
+    <button id="import" (click)="file.click()">
+      <svg class="commandIcon" aria-hidden="true" focusable="false">
+        <use href="#icon-folder-open"></use></svg
+      >Open recording
+    </button>
+  </div>
+  <div class="layout">
+    <section class="screen">
+      <div class="media">
+        <div
+          #surface
+          id="surface"
+          (pointerdown)="down($event)"
+          (pointermove)="move($event)"
+          (pointerup)="release()"
+          (pointercancel)="release()"
+          (lostpointercapture)="release()"
+        >
+          <video
+            #player
+            id="player"
+            (loadedmetadata)="metadata(player)"
+            (loadeddata)="loaded()"
+            (error)="failed()"
+            (timeupdate)="position.set(player.currentTime)"
+            (play)="playing.set(true)"
+            (pause)="playing.set(false)"
+            muted
+            playsinline
+            preload="auto"
+          ></video>
+          <div
+            id="rect"
+            [style.left.%]="region()[0] * 100"
+            [style.top.%]="region()[1] * 100"
+            [style.width.%]="region()[2] * 100"
+            [style.height.%]="region()[3] * 100"
+            aria-hidden="true"
+          ></div>
+        </div>
+        <span class="stamp" id="tag">{{
+          selected()?.demo ? "DEMO RECORDING" : "LOCAL RECORDING"
+        }}</span>
+      </div>
+      <div class="transport">
+        <button id="play" (click)="toggle(player)" aria-label="Play or pause">
+          {{ playing() ? "Ⅱ Pause" : "▶ Play" }}</button
+        ><output id="clock">{{ format(position()) }}</output
+        ><input
+          aria-label="Recording position"
+          #time
+          id="time"
+          type="range"
+          min="0"
+          [max]="duration()"
+          step=".05"
+          [value]="position()"
+          (input)="player.pause(); player.currentTime = time.valueAsNumber"
+        /><output id="length">{{ format(duration()) }}</output>
+      </div>
+      <div class="foot">
+        <span id="details">{{ details() }}</span
+        ><button id="reset" (click)="reset()">Reset region</button>
+      </div>
+    </section>
+    <aside>
+      <small>VISUAL SEARCH</small>
+      <h2>Find a change</h2>
+      <p>
+        Pause on the appearance you want to find. Draw a box around it in the
+        video.
+      </p>
+      <label for="range">Search before this frame</label
+      ><select #range id="range">
+        <option value="30">Last 30 seconds</option>
+        <option value="300">Last 5 minutes</option>
+        <option value="3600">Last hour</option>
+        <option value="0">From the beginning</option>
+      </select>
+      <details>
+        <summary>Region coordinates</summary>
+        <div id="coords">
+          @for (label of coords; track label; let i = $index) {
+            <label
+              >{{ label }} (%)<input
+                #field
+                type="number"
+                min="0"
+                max="100"
+                [value]="round(region()[i] * 100)"
+                (change)="
+                  coordinate(i, field.value);
+                  field.value = round(region()[i] * 100).toString()
+                "
+            /></label>
+          }
+        </div>
+      </details>
+      <button
+        id="search"
+        [disabled]="!ready() || progress() !== null"
+        (click)="search(+range.value)"
+        class="primary"
+      >
+        <svg class="commandIcon" aria-hidden="true" focusable="false">
+          <use href="#icon-magnifying-glass"></use></svg
+        >Find a change</button
+      ><button
+        id="cancel"
+        [hidden]="progress() === null"
+        (click)="cancel(); status.set('Search cancelled.')"
+      >
+        Cancel search</button
+      ><progress
+        [hidden]="progress() === null"
+        [value]="progress() ?? 0"
+        id="progress"
+        max="1"
+      ></progress>
+      <p role="status" id="status">{{ status() }}</p>
+    </aside>
+  </div>
+  <section class="results">
+    <div class="resultTitle">
+      <h2>Search results</h2>
+      <span id="count">{{ searched() ? matches().length : "" }}</span>
+    </div>
+    <div id="cards">
+      @for (hit of matches(); track hit.time) {
+        <article>
+          @for (frame of hit.frames; track frame.label) {
+            <figure>
+              <img [src]="frame.url" [alt]="frame.label + ' frame'" />
+              <figcaption>
+                {{ frame.label }} · {{ format(frame.time) }}
+              </figcaption>
+            </figure>
+          }
+          <button (click)="playMatch(hit.time)">
+            ▶ Review {{ format(hit.time) }}
+          </button>
+        </article>
+      } @empty {
+        {{
+          progress() !== null
+            ? "Reviewing the selected region…"
+            : searched()
+              ? "No lasting match found in this region and time range."
+              : "Select a region and run a search to see before-and-after frames."
+        }}
+      }
+    </div>
+  </section>
+</main>
+<main [hidden]="!sources()" id="manage" tabindex="-1">
+  <small>WORKSPACE SETTINGS</small>
+  <h1>Recording sources</h1>
+  <p>
+    Open recordings from this computer. Imported files stay in this browser
+    session.
+  </p>
+  <div id="catalog">
+    @for (item of catalog(); track item) {
+      <div class="source">
+        <span>{{ item.name }}</span
+        ><button (click)="open(item)">Review</button>
+      </div>
+    }
+  </div>
+  <button class="primary" id="import2" (click)="file.click()">
+    <svg class="commandIcon" aria-hidden="true" focusable="false">
+      <use href="#icon-folder-open"></use></svg
+    >Open recording
+  </button>
+  <section class="results">
+    <h2>Review preferences</h2>
+    <button type="button" id="reviewAppearance" (click)="appearance()">
+      Appearance</button
+    ><label for="lead">Playback lead-in before a match</label
+    ><select
+      #leadField
+      id="lead"
+      [value]="lead()"
+      (change)="saveLead(leadField.value)"
+    >
+      <option value="1">1 second</option>
+      <option value="2">2 seconds</option>
+      <option value="5">5 seconds</option>
+    </select>
+    <p id="prefsStatus" role="status">{{ preference() }}</p>
+  </section>
+</main>
+<input
+  hidden
+  type="file"
+  #file
+  id="file"
+  (change)="importFile(file)"
+  accept="video/*,.mp4,.webm,.mov"
+/>
